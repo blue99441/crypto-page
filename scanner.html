@@ -1,0 +1,1879 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>幣圈掃描儀 — Binance 全市場信號</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg:#080c14; --surface:#0d1220; --card:#111827; --border:#1e2d45;
+  --fg:#e8f0ff; --muted:#9ab0cc; --accent:#00c8ff;
+  --green:#00e676; --red:#ff4060; --yellow:#ffc107; --purple:#b388ff;
+  --ff:\'Space Grotesk\',system-ui,sans-serif;
+  --mono:\'JetBrains Mono\',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--fg);font-family:var(--ff);font-size:17px}
+
+/* HEADER */
+.hdr{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--border)}
+.hdr-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 20px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:32px;height:32px;background:linear-gradient(135deg,#0066cc,#00c8ff);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.logo-title{font-size:1rem;font-weight:700;letter-spacing:.5px}
+.logo-title span{color:var(--accent)}
+.logo-sub{font-size:.62rem;color:var(--muted);letter-spacing:.8px;font-family:var(--mono)}
+.hstats{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.hs{font-size:.82rem;font-family:var(--mono);color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:4px 12px}
+.hs strong{color:var(--accent)}
+.scanning{font-size:.7rem;font-family:var(--mono);background:rgba(0,200,255,.08);border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:3px 9px;animation:pulse 1.4s infinite;display:none}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* NAV */
+.nav{display:flex;align-items:center;gap:5px;padding:10px 16px;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;background:var(--surface);flex-wrap:wrap}
+.nav::-webkit-scrollbar{display:none}
+.nbtn{font-family:var(--ff);font-size:.82rem;font-weight:500;background:var(--bg);border:1px solid var(--border);color:var(--muted);border-radius:20px;padding:7px 16px;cursor:pointer;white-space:nowrap;transition:all .15s}
+.nbtn:hover,.nbtn.active{background:rgba(0,200,255,.1);border-color:var(--accent);color:var(--accent)}
+.nav-sep{width:1px;height:20px;background:var(--border);margin:0 4px;flex-shrink:0}
+.view-btns{margin-left:auto;display:flex;gap:5px;flex-shrink:0}
+
+/* LEGEND */
+.legend{font-size:.82rem;color:var(--muted);padding:5px 16px;display:flex;gap:14px;flex-wrap:wrap;border-bottom:1px solid var(--border);background:var(--bg)}
+
+/* STATUS */
+.status{padding:9px 20px;font-size:.85rem;font-family:var(--mono);display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.dot.green{background:var(--green);box-shadow:0 0 6px var(--green)}
+.dot.yellow{background:var(--yellow);box-shadow:0 0 6px var(--yellow)}
+.dot.red{background:var(--red);box-shadow:0 0 6px var(--red)}
+
+/* PROGRESS */
+.prog-wrap{padding:4px 20px 8px;display:none}
+.prog-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;background:var(--accent);border-radius:2px;transition:width .3s}
+.prog-label{font-size:.65rem;color:var(--muted);font-family:var(--mono);margin-top:3px}
+
+/* GRID */
+.main{padding:20px 24px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+@media(max-width:1400px){.grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+.state-box{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 20px;gap:12px;color:var(--muted)}
+.spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* CARD */
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;transition:border-color .2s,transform .2s}
+.card:hover{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 8px 32px rgba(0,200,255,.08)}
+.card.long{border-left:4px solid var(--green)}
+.card.short{border-left:4px solid var(--red)}
+.card.side{border-left:4px solid var(--muted)}
+.card-top{display:flex;align-items:flex-start;justify-content:space-between;padding:16px 18px 10px;position:relative}
+.card-rank{position:absolute;top:12px;right:60px;font-size:.65rem;color:var(--muted);font-family:var(--mono)}
+.coin-name{font-size:1.3rem;font-weight:700}
+.coin-name span{font-weight:400;color:var(--muted);font-size:.9rem}
+.coin-price{font-size:.95rem;font-family:var(--mono);color:var(--muted);margin-top:4px}
+.dir-badge{font-size:.8rem;font-weight:600;padding:5px 14px;border-radius:14px;letter-spacing:.5px}
+.dir-long{background:rgba(0,230,118,.12);color:var(--green);border:1px solid rgba(0,230,118,.3)}
+.dir-short{background:rgba(255,64,96,.1);color:var(--red);border:1px solid rgba(255,64,96,.25)}
+.dir-side{background:rgba(74,96,128,.15);color:var(--muted);border:1px solid var(--border)}
+.score-row{padding:6px 18px 10px;display:flex;align-items:center;gap:10px}
+.score-lbl{font-size:.8rem;color:var(--muted);font-family:var(--mono);width:36px}
+.bar-track{flex:1;height:7px;background:var(--border);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;transition:width .6s}
+.score-num{font-size:.95rem;font-family:var(--mono);width:36px;text-align:right;font-weight:700}
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--border);border-top:1px solid var(--border)}
+.metric{background:var(--card);padding:11px 6px;text-align:center;cursor:default}
+.metric-lbl{font-size:.68rem;color:var(--muted);letter-spacing:.3px;margin-bottom:4px}
+.metric-val{font-size:.92rem;font-family:var(--mono);font-weight:600}
+.card-foot{padding:9px 14px;display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--border)}
+.tag{font-size:.72rem;padding:3px 10px;border-radius:10px;font-weight:500}
+.tag-trend{background:rgba(179,136,255,.1);color:var(--purple);border:1px solid rgba(179,136,255,.25)}
+.tag-side{background:rgba(0,200,255,.08);color:var(--accent);border:1px solid rgba(0,200,255,.2)}
+.tag-strong{background:rgba(0,230,118,.1);color:var(--green);border:1px solid rgba(0,230,118,.25)}
+.tag-medium{background:rgba(255,193,7,.08);color:var(--yellow);border:1px solid rgba(255,193,7,.2)}
+.tag-weak{background:var(--bg);color:var(--muted);border:1px solid var(--border)}
+.tag-cat{background:rgba(179,136,255,.08);color:var(--purple);border:1px solid rgba(179,136,255,.2)}
+.pos{color:var(--green)}.neg{color:var(--red)}.neu{color:var(--fg)}
+
+/* RANK TABLE */
+.rank-wrap{padding:0 24px 24px;overflow-x:auto}
+#rankTable{width:100%;border-collapse:collapse;font-size:.95rem;min-width:900px}
+#rankTable th{padding:12px 16px;text-align:left;font-size:.78rem;color:var(--muted);letter-spacing:.5px;border-bottom:2px solid var(--border);position:sticky;top:0;background:var(--bg);cursor:pointer;user-select:none;white-space:nowrap}
+#rankTable th:hover{color:var(--accent)}
+#rankTable td{padding:12px 16px;border-bottom:1px solid var(--border);vertical-align:middle;white-space:nowrap}
+#rankTable tbody tr:hover td{background:rgba(0,200,255,.04)}
+.sbar{display:flex;align-items:center;gap:6px}
+.sbar-track{width:70px;height:5px;background:var(--border);border-radius:3px;overflow:hidden;flex-shrink:0}
+.sbar-fill{height:100%;border-radius:3px}
+th.asc::after{content:' ▲'}th.desc::after{content:' ▼'}
+
+/* TRADE BOX */
+.trade-box{margin-top:10px;border-radius:10px;padding:12px 14px;font-size:.88rem}
+.trade-long{background:rgba(0,230,118,.07);border:1px solid rgba(0,230,118,.25)}
+.trade-short{background:rgba(255,64,96,.07);border:1px solid rgba(255,64,96,.25)}
+.trade-title{font-weight:700;font-size:.95rem;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.trade-rr{font-size:.8rem;font-family:var(--mono);background:rgba(255,255,255,.07);border-radius:4px;padding:2px 8px;color:var(--accent)}
+.trade-row{display:flex;gap:8px;margin-bottom:7px;flex-wrap:wrap}
+.trade-item{flex:1;min-width:88px;background:rgba(0,0,0,.2);border-radius:7px;padding:7px 10px}
+.trade-lbl{font-size:.72rem;color:var(--muted);letter-spacing:.3px;margin-bottom:3px}
+.trade-val{font-family:var(--mono);font-weight:700;font-size:.95rem}
+.trade-entry{color:var(--fg)}
+.trade-sl{color:var(--red)}
+.trade-tp{color:var(--green)}
+.trade-signals{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tsig{font-size:.75rem;background:rgba(179,136,255,.12);color:var(--purple);border:1px solid rgba(179,136,255,.2);border-radius:4px;padding:3px 9px}
+
+/* SMC 標籤 */
+.smc-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.07)}
+.smc-tag{font-size:.72rem;font-weight:600;border-radius:4px;padding:3px 8px;border:1px solid;white-space:nowrap}
+.smc-bull{background:rgba(0,230,118,.1);color:#00e676;border-color:rgba(0,230,118,.3)}
+.smc-bear{background:rgba(255,64,96,.1);color:#ff4060;border-color:rgba(255,64,96,.3)}
+.smc-neu{background:rgba(0,200,255,.08);color:var(--accent);border-color:rgba(0,200,255,.2)}
+.smc-hot{box-shadow:0 0 8px currentColor;animation:smcGlow .8s infinite alternate}
+@keyframes smcGlow{from{opacity:.7}to{opacity:1}}
+
+/* SIM TRADING */
+.sim-wrap{padding:20px 24px 40px}
+.sim-header{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px 24px;margin-bottom:20px}
+.sim-stat-row{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+@media(max-width:900px){.sim-stat-row{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:500px){.sim-stat-row{grid-template-columns:repeat(2,1fr)}}
+.sim-stat{text-align:center;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 8px}
+.sim-stat-lbl{font-size:.68rem;color:var(--muted);letter-spacing:.3px;margin-bottom:4px}
+.sim-stat-val{font-family:var(--mono);font-size:1rem;font-weight:700}
+.sim-section-title{font-size:.85rem;font-weight:700;color:var(--muted);letter-spacing:.5px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.sim-empty{text-align:center;padding:32px;color:var(--muted);font-size:.88rem;background:var(--card);border:1px dashed var(--border);border-radius:12px}
+.sim-pos-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:10px;display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:12px;align-items:center}
+@media(max-width:700px){.sim-pos-card{grid-template-columns:1fr 1fr;gap:8px}}
+.sim-pos-card.long-pos{border-left:4px solid var(--green)}
+.sim-pos-card.short-pos{border-left:4px solid var(--red)}
+.sim-pos-sym{font-size:1rem;font-weight:700}
+.sim-pos-dir{font-size:.78rem;font-weight:600;padding:3px 10px;border-radius:12px}
+.sim-pos-info{font-size:.8rem;color:var(--muted);line-height:1.8;font-family:var(--mono)}
+.sim-pos-pnl{font-family:var(--mono);font-size:1.1rem;font-weight:700;text-align:right}
+.sim-close-btn{background:rgba(255,64,96,.12);border:1px solid rgba(255,64,96,.3);color:var(--red);font-size:.75rem;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.sim-close-btn:hover{background:rgba(255,64,96,.22)}
+.sim-btn{font-family:var(--ff);font-size:.8rem;font-weight:600;padding:7px 16px;border-radius:8px;cursor:pointer;border:none}
+.sim-btn-warn{background:rgba(255,193,7,.1);border:1px solid rgba(255,193,7,.3);color:var(--yellow)}
+.sim-hist-row{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);font-size:.82rem;align-items:center}
+.sim-hist-row:last-child{border-bottom:none}
+.sim-hist-head{font-size:.7rem;color:var(--muted);font-weight:600;letter-spacing:.4px;background:var(--bg);border-radius:8px 8px 0 0;padding:8px 14px}
+.sim-hist-wrap{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+/* open trade button on card */
+.open-sim-btn{margin-top:8px;width:100%;background:rgba(255,193,7,.08);border:1px solid rgba(255,193,7,.25);color:var(--yellow);font-family:var(--ff);font-size:.8rem;font-weight:600;padding:8px;border-radius:8px;cursor:pointer;letter-spacing:.3px}
+.open-sim-btn:hover{background:rgba(255,193,7,.18)}
+.open-sim-btn.active{background:rgba(74,96,128,.15);border-color:var(--border);color:var(--muted);cursor:default}
+
+/* FOOTER */
+.foot{padding:10px 20px;font-size:.7rem;color:var(--muted);font-family:var(--mono);border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hdr-inner">
+    <div class="logo">
+      <div class="logo-icon">📡</div>
+      <div>
+        <div class="logo-title">幣圈 <span>掃描儀</span></div>
+        <div class="logo-sub">BINANCE USDT-M PERP · 純偵測 · 不下單</div>
+      </div>
+    </div>
+    <div class="hstats">
+      <div class="hs">掃描 <strong id="hScan">0</strong></div>
+      <div class="hs">信號 <strong id="hSig">-</strong></div>
+      <div class="hs">更新 <strong id="hTime">-</strong></div>
+      <div class="scanning" id="hBadge">🔄 掃描中...</div>
+    </div>
+  </div>
+</header>
+
+<nav class="nav">
+  <button class="nbtn active" data-f="ALL">全部</button>
+  <button class="nbtn" data-f="LONG">▲ 做多</button>
+  <button class="nbtn" data-f="SHORT">▼ 做空</button>
+  <button class="nbtn" data-f="SIDE">↔ 觀望</button>
+  <div class="nav-sep"></div>
+  <button class="nbtn" data-f="STRONG">🔥 強信號</button>
+  <button class="nbtn" data-f="TREND">趨勢</button>
+  <button class="nbtn" data-f="RANGE">震盪</button>
+  <div class="nav-sep"></div>
+  <button class="nbtn" data-f="MEME" title="迷因幣：DOGE SHIB PEPE FLOKI WIF BONK BOME NEIRO 等">🐕 迷因幣</button>
+  <button class="nbtn" data-f="DEFI" title="DeFi 去中心化金融：UNI AAVE COMP SUSHI CRV 等">🏦 DeFi</button>
+  <button class="nbtn" data-f="AI" title="AI 概念：FET AGIX RENDER TAO OCEAN 等">🤖 AI幣</button>
+  <button class="nbtn" data-f="LAYER1" title="公鏈 Layer1：BTC ETH SOL BNB AVAX 等">⛓ 公鏈</button>
+  <button class="nbtn" data-f="LAYER2" title="Layer2：MATIC ARB OP IMX ZK STRK 等">⚡ L2</button>
+  <button class="nbtn" data-f="STOCK" title="美股/商品映射：NVDA TSLA AAPL COIN MSTR 等">📈 美股映射</button>
+  <button class="nbtn" data-f="STABLE" title="穩定幣相關：USDC FDUSD TUSD 等">🔒 穩定幣</button>
+  <div class="nav-sep"></div>
+  <div class="view-btns">
+    <button class="nbtn" id="vCard" onclick="setView('card')">▦ 卡片</button>
+    <button class="nbtn" id="vRank" onclick="setView('rank')">🏆 排行榜</button>
+    <button class="nbtn" id="vSim" onclick="setView('sim')" style="border-color:rgba(255,193,7,.4);color:var(--yellow)">🎮 模擬交易</button>
+  </div>
+</nav>
+
+<div class="legend">
+  <span>📊 <b>評分</b> 0–100 綜合強度（MACD+RSI+Stoch+EMA+BB+OBV+動量+費率）</span>
+  <span>🎯 <b>止損/止盈</b> 依 ATR-14 動態計算</span>
+  <span>⚖️ <b>風報比</b> 1:2 以上為優質機會</span>
+  <span>📈 <b>RSI</b> ＞65超買 ／ ＜35超賣</span>
+  <span>💧 <b>資金費率</b> 正多頭擁擠，負空頭擁擠</span>
+</div>
+
+<div class="status">
+  <div class="dot yellow" id="dot"></div>
+  <span id="statusMsg">正在連線 Binance...</span>
+</div>
+
+<div class="prog-wrap" id="progWrap">
+  <div class="prog-bar"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+  <div class="prog-label" id="progLabel">準備中...</div>
+</div>
+
+<main class="main">
+  <div id="cardView">
+    <div class="grid" id="grid">
+      <div class="state-box">
+        <div class="spinner"></div>
+        <p style="font-size:.9rem">正在抓取全市場行情...</p>
+        <small style="font-size:.75rem">掃描 150 個合約，首次約需 90–120 秒</small>
+      </div>
+    </div>
+  </div>
+  <div id="rankView" style="display:none" class="rank-wrap">
+    <table id="rankTable"></table>
+  </div>
+  <div id="simView" style="display:none">
+    <div class="sim-wrap">
+      <!-- 帳戶總覽 -->
+      <div class="sim-header">
+        <div class="sim-stat-row">
+          <div class="sim-stat">
+            <div class="sim-stat-lbl">模擬本金</div>
+            <div class="sim-stat-val" id="simBalance">$100.00</div>
+          </div>
+          <div class="sim-stat">
+            <div class="sim-stat-lbl">總資產</div>
+            <div class="sim-stat-val" id="simEquity">$100.00</div>
+          </div>
+          <div class="sim-stat">
+            <div class="sim-stat-lbl">總損益</div>
+            <div class="sim-stat-val" id="simPnl">$0.00</div>
+          </div>
+          <div class="sim-stat">
+            <div class="sim-stat-lbl">報酬率</div>
+            <div class="sim-stat-val" id="simRoi">0.00%</div>
+          </div>
+          <div class="sim-stat">
+            <div class="sim-stat-lbl">勝率</div>
+            <div class="sim-stat-val" id="simWinRate">-%</div>
+          </div>
+          <div class="sim-stat">
+            <div class="sim-stat-lbl">總交易</div>
+            <div class="sim-stat-val" id="simTotal">0</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
+          <button class="sim-btn sim-btn-warn" onclick="simReset()">🔄 重置帳戶</button>
+          <span style="font-size:.78rem;color:var(--muted);align-self:center">槓桿：<select id="simLev" style="background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:3px 8px;font-size:.78rem"><option value="3">3x</option><option value="5" selected>5x</option><option value="10">10x</option><option value="20">20x</option></select></span>
+          <span style="font-size:.78rem;color:var(--muted);align-self:center">每筆：<select id="simSize" style="background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:3px 8px;font-size:.78rem"><option value="5">5U</option><option value="10" selected>10U</option><option value="20">20U</option><option value="50">50U</option></select></span>
+          <span style="font-size:.78rem;color:var(--muted);align-self:center">最多倉位：<select id="simMaxPos" style="background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:3px 8px;font-size:.78rem"><option value="3">3筆</option><option value="5" selected>5筆</option><option value="8">8筆</option><option value="10">10筆</option></select></span>
+          <span style="font-size:.78rem;color:var(--muted);align-self:center">最低評分：<select id="simMinScore" style="background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:3px 8px;font-size:.78rem"><option value="60">60分</option><option value="70" selected>70分（強）</option><option value="80">80分（極強）</option></select></span>
+        </div>
+        <!-- 全自動開關 -->
+        <div id="autoBox" style="margin-top:14px;padding:14px 18px;border-radius:12px;border:2px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-size:.95rem;font-weight:700" id="autoLabel">🤖 全自動模式：<span id="autoStatus" style="color:var(--muted)">關閉</span></div>
+            <div style="font-size:.78rem;color:var(--muted);margin-top:3px">開啟後每次掃描自動開倉，觸及止損/止盈自動平倉。<b style="color:var(--yellow)">請勿關閉瀏覽器分頁。</b></div>
+          </div>
+          <button id="autoToggleBtn" onclick="toggleAuto()" style="font-family:var(--ff);font-size:.88rem;font-weight:700;padding:10px 24px;border-radius:10px;cursor:pointer;background:rgba(0,230,118,.12);border:2px solid rgba(0,230,118,.35);color:var(--green)">
+            開啟自動交易
+          </button>
+        </div>
+        <!-- 自動交易日誌 -->
+        <div id="autoLog" style="margin-top:10px;max-height:120px;overflow-y:auto;display:none">
+          <div style="font-size:.7rem;color:var(--muted);font-family:var(--mono);padding:8px 0" id="autoLogInner"></div>
+        </div>
+      </div>
+
+      <!-- 持倉中 -->
+      <div class="sim-section-title">📊 持倉中 <span id="simOpenCount" style="color:var(--muted);font-size:.8rem"></span></div>
+      <div id="simPositions"><div class="sim-empty">目前無持倉 — 從信號卡片點「模擬開倉」</div></div>
+
+      <!-- 歷史記錄 -->
+      <div class="sim-section-title" style="margin-top:20px">📋 交易記錄 <span id="simHistCount" style="color:var(--muted);font-size:.8rem"></span></div>
+      <div id="simHistory"><div class="sim-empty">尚無已平倉記錄</div></div>
+    </div>
+  </div>
+</main>
+
+<footer class="foot">
+  <span>下次重掃：<span id="cdTimer">-</span></span>
+  <span>Binance USDT-M Futures 永續合約 · 純偵測不下單</span>
+</footer>
+
+<script>
+// ═══════════════════════════════════════
+//  CONFIG
+// ═══════════════════════════════════════
+const REST    = 'https://fapi.binance.com';
+const SCAN_N  = 150;   // 掃描前 N 名（依成交量）
+const SHOW_N  = 50;    // 顯示前 N 名信號
+const RESCAN  = 30 * 60 * 1000;  // 30 分鐘重掃
+
+// ═══════════════════════════════════════
+//  幣種分類
+// ═══════════════════════════════════════
+const CATS = {
+  MEME:   /^(DOGE|SHIB|PEPE|FLOKI|WIF|BONK|BOME|NEIRO|MEME|TURBO|LADYS|COQ|MYRO|SLERF|POPCAT|MOG|PONKE|BRETT|SUNDOG|GOAT|PNUT|ACT|CHILLGUY|MOODENG|MANEKI|NULS|AIDOGE|BABYDOGE|KISHU|SAMO|CATE|JPEG|GME|TREMP|BODEN|BABYPEPE|HARRYPOTTER|TOSHI|WEN|BOME|GIGA|FWOG|RETARDIO|MICHI|FRED|BILLY|SIGMA|SUNDOG|MOTHER|CWIF|MAGA|TRUMP|MELANIA|HARAMBE|SILLY|CAT|PUPS|PIPI|KMNO|DINERO|MUMU|SNEK|DUKO|PONK|SPORE|TOOKER|LFGO|ROCKY|KILO|MIRA|SKULLZ|CAPY|BAGEL|HIPPO|BITCAT|FOXY|CRINGE|TAKI|FOMO|BEERCOIN|BIAO|MASK|MAGA|DOGELON|ELON)USDT$/,
+  DEFI:   /^(UNI|AAVE|COMP|SUSHI|CRV|BAL|YFI|MKR|SNX|1INCH|CAKE|RUNE|OSMO|DYDX|GMX|GNS|LDO|RPL|FXS|FRAX|CVX|ALCX|TOKE|BTRFLY|VELO|THENA|RADIANT|PENDLE|RDNT|JOE|SPELL|MIM|KP3R|ALPHA|CREAM|PERP|REEF|FARM|QUICK|HOPE|WING|LEND|BIFI|EPS|BOND|PICKLE|BNT|DODO|KNC|ZRX|BAT|REN|OCEAN|CELR|ANKR)USDT$/,
+  AI:     /^(FET|AGIX|RENDER|TAO|OCEAN|RNDR|NMR|CTXC|GRT|AKT|ALI|AIOZ|OPTI|PROS|COTI|ALEPH|MASA|VELO|HASH|TURBO|DEAI|ARKM|KAITO|COOKIE|VIRTUAL|GRIFFAIN|AIXBT|SWARMS|ACT|ZEREBRO|GOAT|VADER|ALCH|FARTCOIN|BENDOG|OPUS|GRIFT|CHAOS|BUZZ|PROMPT|MLGO)USDT$/,
+  LAYER1: /^(BTC|ETH|SOL|BNB|AVAX|ADA|DOT|ATOM|NEAR|FTM|ONE|ALGO|XTZ|EOS|TRX|XRP|LTC|BCH|DASH|ZEC|XMR|EGLD|HBAR|ICP|FIL|THETA|VET|IOTA|WAVES|NEO|QTUM|ICX|ONT|ZIL|IOST|WAN|NULS|CKB|CELO|KAVA|ROSE|EVMOS|SUI|APT|SEI|INJ|TIA|PYTH|JUP|STRK|MANTA|ALT|DYM|SAGA|REZ|BB|LISTA|ZKJ|ZETA|SATS|ORDI|RUNE|BSOL|MSOL|JITOSOL)USDT$/,
+  LAYER2: /^(MATIC|ARB|OP|IMX|ZK|STRK|METIS|BOBA|CELR|LRC|OMG|SKL|CELO|ZETA|SCROLL|LINEA|BASE|MANTA|BLAST|TAIKO|MODE|FRAX|MANTLE|MNT|MANTA|ZKFAIR|DEGEN|CYBER|ZORA|KROMA|MINT|LYRA|SYNTHR|AEVO|VERTEX|DRIFT|BLUEFIN|HYPERLIQUID)USDT$/,
+  STOCK:  /^(NVDA|TSLA|AAPL|AMZN|GOOGL|MSFT|META|COIN|MSTR|HOOD|ARKK|SPY|QQQ|BABA|JD|PDD|NIO|XPEV|GRAB|SE|SHOP|PYPL|SQ|RBLX|NFLX|DIS|AMD|INTC|QCOM|CRM|ORCL|IBM|DELL|HPQ|MU|AMAT|LRCX|KLAC|ASML|TSM|SSNLF|SOXL|TQT|GDLC|OBTC|GBTC|ETHE|WBTC)USDT$/,
+  STABLE: /^(USDC|FDUSD|TUSD|USDP|DAI|FRAX|LUSD|USDD|CUSD|SUSD|EURS|EURT|CADC|BRLUSD|JPYC|XSGD|BIDR|IDRT|BVND|UAH|BRZ|TRYB|PAXG|XAUT|LUNC|USTC|USDJ|USDX|USDK|USDS|USDE|PYUSD)USDT$/,
+};
+
+function getCat(sym) {
+  for (const [cat, re] of Object.entries(CATS)) {
+    if (re.test(sym)) return cat;
+  }
+  return 'OTHER';
+}
+
+const CAT_LABEL = {
+  MEME:'🐕迷因', DEFI:'🏦DeFi', AI:'🤖AI', LAYER1:'⛓公鏈',
+  LAYER2:'⚡L2', STOCK:'📈美股映射', STABLE:'🔒穩定幣', OTHER:'🔹其他'
+};
+
+// ═══════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════
+let allData   = [];
+let curFilter = 'ALL';
+let curView   = 'card';
+let rankSort  = { key:'score', asc:false };
+let wsReady   = false;
+let cdSec     = 0;
+let scanning  = false;
+
+// ═══════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════
+const $ = id => document.getElementById(id);
+function setDot(c,msg){ $('dot').className='dot '+c; $('statusMsg').textContent=msg; }
+function pc(v){ return v>0?'pos':v<0?'neg':'neu'; }
+function fmt(v,d=2,sign=false){ return (sign&&v>0?'+':'')+v.toFixed(d); }
+function scColor(s){ return s>=55?'var(--green)':s>=35?'var(--yellow)':'var(--muted)'; }
+function now(){ return new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+
+// ═══════════════════════════════════════
+//  REST DATA
+// ═══════════════════════════════════════
+async function fetchTickers() {
+  setDot('yellow','抓取全市場行情...');
+  const r = await fetch(`${REST}/fapi/v1/ticker/24hr`);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const list = await r.json();
+  const map = new Map();
+  for (const t of list) {
+    if (!t.symbol.endsWith('USDT')) continue;
+    map.set(t.symbol, {
+      price: +t.lastPrice,
+      vol24: +t.quoteVolume,
+      chg24: +t.priceChangePercent,
+      high:  +t.highPrice,
+      low:   +t.lowPrice,
+      open:  +t.openPrice,
+    });
+  }
+  return map;
+}
+
+async function fetchKlines(sym) {
+  const r = await fetch(`${REST}/fapi/v1/klines?symbol=${sym}&interval=1h&limit=61`);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function fetchFunding(sym) {
+  try {
+    const r = await fetch(`${REST}/fapi/v1/fundingRate?symbol=${sym}&limit=1`);
+    const d = await r.json();
+    return d.length ? +d[0].fundingRate : 0;
+  } catch { return 0; }
+}
+
+// ═══════════════════════════════════════
+//  技術指標計算
+// ═══════════════════════════════════════
+
+// EMA
+function ema(arr, p) {
+  const k = 2/(p+1);
+  let e = arr[0];
+  for (let i=1;i<arr.length;i++) e = arr[i]*k + e*(1-k);
+  return e;
+}
+
+// EMA 完整序列（供 MACD 用）
+function emaArr(arr, p) {
+  const k = 2/(p+1);
+  const out = [arr[0]];
+  for (let i=1;i<arr.length;i++) out.push(arr[i]*k + out[i-1]*(1-k));
+  return out;
+}
+
+// RSI-14
+function calcRsi(closes) {
+  let gain=0, loss=0;
+  for (let i=1;i<=14;i++) {
+    const d=closes[i]-closes[i-1];
+    if(d>0) gain+=d; else loss-=d;
+  }
+  let ag=gain/14, al=loss/14;
+  for (let i=15;i<closes.length;i++) {
+    const d=closes[i]-closes[i-1];
+    ag=(ag*13+(d>0?d:0))/14;
+    al=(al*13+(d<0?-d:0))/14;
+  }
+  return al===0?100:100-100/(1+ag/al);
+}
+
+// RSI 完整序列（供背離使用）
+function calcRsiArr(closes) {
+  const result = [];
+  const len = closes.length;
+  if (len < 15) return result;
+  let gain=0, loss=0;
+  for (let i=1;i<=14;i++) {
+    const d=closes[i]-closes[i-1];
+    if(d>0) gain+=d; else loss-=d;
+  }
+  let ag=gain/14, al=loss/14;
+  result.push(al===0?100:100-100/(1+ag/al));
+  for (let i=15;i<len;i++) {
+    const d=closes[i]-closes[i-1];
+    ag=(ag*13+(d>0?d:0))/14;
+    al=(al*13+(d<0?-d:0))/14;
+    result.push(al===0?100:100-100/(1+ag/al));
+  }
+  return result;  // 長度 = closes.length - 14
+}
+
+// RSI 背離偵測
+// 在最近 N 根K線內找擺動高低點，對比價格與RSI走向
+function calcRsiDivergence(closes, highs, lows) {
+  const rsiArr = calcRsiArr(closes);
+  const len    = rsiArr.length;
+  const offset = closes.length - len; // rsiArr[i] 對應 closes[i+offset]
+
+  if (len < 20) return { type: null, label: null };
+
+  // 在最近 lookback 根裡找擺動點（左右各3根確認）
+  const lookback = Math.min(len - 1, 30);
+  const swing = 3; // 擺動確認根數
+
+  const priceLows  = [];
+  const priceHighs = [];
+
+  for (let i = len - lookback; i < len - swing; i++) {
+    // 擺動低點（lows）
+    let isSwingLow = true;
+    for (let j = i - swing; j <= i + swing; j++) {
+      if (j === i || j < 0 || j >= len) continue;
+      if (lows[j + offset] <= lows[i + offset]) { isSwingLow = false; break; }
+    }
+    if (isSwingLow) priceLows.push({ idx: i, price: lows[i+offset], rsi: rsiArr[i] });
+
+    // 擺動高點（highs）
+    let isSwingHigh = true;
+    for (let j = i - swing; j <= i + swing; j++) {
+      if (j === i || j < 0 || j >= len) continue;
+      if (highs[j + offset] >= highs[i + offset]) { isSwingHigh = false; break; }
+    }
+    if (isSwingHigh) priceHighs.push({ idx: i, price: highs[i+offset], rsi: rsiArr[i] });
+  }
+
+  // 至少需要2個擺動點才能判背離
+  const divResult = { type: null, label: null, strength: 0 };
+
+  if (priceLows.length >= 2) {
+    const p1 = priceLows[priceLows.length-2];
+    const p2 = priceLows[priceLows.length-1];
+    // 看多背離：價格新低，RSI 沒有新低
+    if (p2.price < p1.price && p2.rsi > p1.rsi + 2) {
+      const strength = (p2.rsi - p1.rsi) / (p1.price - p2.price) * p1.price;
+      divResult.type     = 'BULL_DIV';
+      divResult.label    = '📊 看多背離';
+      divResult.strength = Math.min(Math.abs(p2.rsi - p1.rsi) / 5, 3); // 1-3分
+    }
+    // 隱藏看多背離：價格高點回調（新高點比前高低），RSI 更低
+    if (p2.price > p1.price && p2.rsi < p1.rsi - 2) {
+      divResult.type     = 'HIDDEN_BULL';
+      divResult.label    = '📊 隱藏看多背離';
+      divResult.strength = Math.min(Math.abs(p2.rsi - p1.rsi) / 5, 2);
+    }
+  }
+
+  if (priceHighs.length >= 2) {
+    const p1 = priceHighs[priceHighs.length-2];
+    const p2 = priceHighs[priceHighs.length-1];
+    // 看空背離：價格新高，RSI 沒有新高
+    if (p2.price > p1.price && p2.rsi < p1.rsi - 2) {
+      const strength = Math.min(Math.abs(p2.rsi - p1.rsi) / 5, 3);
+      // 看空背離比看多更優先（如果之前已有看多背離，空背優先蓋掉）
+      if (!divResult.type || strength > divResult.strength) {
+        divResult.type     = 'BEAR_DIV';
+        divResult.label    = '📊 看空背離';
+        divResult.strength = strength;
+      }
+    }
+    // 隱藏看空背離：價格反彈沒創新高，RSI 卻更高
+    if (p2.price < p1.price && p2.rsi > p1.rsi + 2) {
+      if (!divResult.type || divResult.strength < 2) {
+        divResult.type     = 'HIDDEN_BEAR';
+        divResult.label    = '📊 隱藏看空背離';
+        divResult.strength = Math.min(Math.abs(p2.rsi - p1.rsi) / 5, 2);
+      }
+    }
+  }
+
+  return divResult;
+}
+
+// MACD (12,26,9)
+function calcMacd(closes) {
+  const e12 = emaArr(closes, 12);
+  const e26 = emaArr(closes, 26);
+  const macdLine = e12.map((v,i) => v - e26[i]);
+  const signal   = emaArr(macdLine, 9);
+  const hist     = macdLine.map((v,i) => v - signal[i]);
+  const len = closes.length;
+  return {
+    macd:   macdLine[len-1],
+    signal: signal[len-1],
+    hist:   hist[len-1],
+    prevHist: hist[len-2],  // 上一根柱，判斷翻轉
+  };
+}
+
+// Stochastic RSI (14,14,3,3)
+function calcStochRsi(closes) {
+  const rsiArr = [];
+  for (let i=14;i<closes.length;i++) {
+    rsiArr.push(calcRsi(closes.slice(i-14, i+1)));
+  }
+  if (rsiArr.length < 14) return { k:50, d:50 };
+  const last14 = rsiArr.slice(-14);
+  const mn = Math.min(...last14), mx = Math.max(...last14);
+  const rawK = mx===mn ? 50 : (rsiArr[rsiArr.length-1]-mn)/(mx-mn)*100;
+  const kArr = rsiArr.slice(-3).map((_,i,a) => {
+    const sl = rsiArr.slice(-(3-i+2), rsiArr.length-i || undefined);
+    const mn2=Math.min(...sl.slice(-14)), mx2=Math.max(...sl.slice(-14));
+    return mx2===mn2?50:(sl[sl.length-1]-mn2)/(mx2-mn2)*100;
+  });
+  const k = kArr.reduce((s,v)=>s+v,0)/kArr.length;
+  const d = rawK; // simplified
+  return { k: Math.round(k*10)/10, d: Math.round(d*10)/10 };
+}
+
+// Bollinger Bands (20,2)
+function calcBB(closes) {
+  const len = closes.length;
+  const slice = closes.slice(-20);
+  const mid = slice.reduce((s,v)=>s+v,0)/20;
+  const std = Math.sqrt(slice.reduce((s,v)=>s+(v-mid)**2,0)/20);
+  const upper = mid + 2*std;
+  const lower = mid - 2*std;
+  const price = closes[len-1];
+  const pct   = (price-lower)/(upper-lower)*100; // %B
+  const bw    = (upper-lower)/mid*100;             // 帶寬%
+  return { mid, upper, lower, pct: Math.round(pct*10)/10, bw: Math.round(bw*100)/100 };
+}
+
+// ATR-14
+function calcAtr(highs, lows, closes) {
+  const len = closes.length;
+  let sum=0;
+  for (let i=len-14;i<len;i++) {
+    sum += Math.max(highs[i]-lows[i], Math.abs(highs[i]-closes[i-1]), Math.abs(lows[i]-closes[i-1]));
+  }
+  return sum/14;
+}
+
+// OBV（累積量能方向）
+function calcObv(closes, vols) {
+  let obv=0;
+  const obvArr=[0];
+  for (let i=1;i<closes.length;i++) {
+    if(closes[i]>closes[i-1]) obv+=vols[i];
+    else if(closes[i]<closes[i-1]) obv-=vols[i];
+    obvArr.push(obv);
+  }
+  // OBV 趨勢：比較最近 5 根平均
+  const len=obvArr.length;
+  const avgNew=obvArr.slice(-5).reduce((s,v)=>s+v,0)/5;
+  const avgOld=obvArr.slice(-10,-5).reduce((s,v)=>s+v,0)/5;
+  return { trend: avgNew>avgOld?1:avgNew<avgOld?-1:0, slope:(avgNew-avgOld)/Math.abs(avgOld+1e-9)*100 };
+}
+
+// 支撐/壓力位（近 20 根高低點）
+function calcSR(highs, lows, closes) {
+  const price = closes[closes.length-1];
+  const recentHighs = highs.slice(-20);
+  const recentLows  = lows.slice(-20);
+  const resist = Math.max(...recentHighs);
+  const support = Math.min(...recentLows);
+  const toResist = (resist-price)/price*100;
+  const toSupport = (price-support)/price*100;
+  return { resist, support, toResist: Math.round(toResist*100)/100, toSupport: Math.round(toSupport*100)/100 };
+}
+
+// ═══════════════════════════════════════
+//  SMC — Smart Money Concepts 分析
+// ═══════════════════════════════════════
+
+// 1. 市場結構 (Market Structure)
+//    辨識 HH/HL（上升結構）或 LH/LL（下降結構）
+function calcMarketStructure(highs, lows) {
+  const len = highs.length;
+  // 找擺動高低點（左右各2根確認）
+  const swingHighs = [], swingLows = [];
+  for (let i=2; i<len-2; i++) {
+    if (highs[i]>highs[i-1] && highs[i]>highs[i-2] && highs[i]>highs[i+1] && highs[i]>highs[i+2])
+      swingHighs.push({ idx:i, val:highs[i] });
+    if (lows[i]<lows[i-1] && lows[i]<lows[i-2] && lows[i]<lows[i+1] && lows[i]<lows[i+2])
+      swingLows.push({ idx:i, val:lows[i] });
+  }
+  // 取最近的擺動點
+  const lastH = swingHighs.slice(-3);
+  const lastL = swingLows.slice(-3);
+  let structBull = 0, structBear = 0;
+  // HH = 新高 → 牛；LL = 新低 → 熊
+  if (lastH.length>=2 && lastH[lastH.length-1].val > lastH[lastH.length-2].val) structBull++;
+  if (lastH.length>=2 && lastH[lastH.length-1].val < lastH[lastH.length-2].val) structBear++;
+  if (lastL.length>=2 && lastL[lastL.length-1].val > lastL[lastL.length-2].val) structBull++;
+  if (lastL.length>=2 && lastL[lastL.length-1].val < lastL[lastL.length-2].val) structBear++;
+  // BOS (Break of Structure) = 最後 K 線突破最近擺動高/低點
+  const price = highs[len-1]; // 用最新收盤判斷
+  const bosUp   = lastH.length>0 && highs[len-1] > lastH[lastH.length-1].val;
+  const bosDown = lastL.length>0 && lows[len-1]  < lastL[lastL.length-1].val;
+  let msType = 'NEUTRAL';
+  if (structBull>structBear)      msType = 'BULLISH';
+  else if (structBear>structBull) msType = 'BEARISH';
+  return { msType, bosUp, bosDown, swingHighs: lastH, swingLows: lastL };
+}
+
+// 2. Order Block 訂單塊
+//    尋找最後一根逆向K線（下跌前的最後多頭蠟燭 / 上漲前的最後空頭蠟燭）
+function calcOrderBlocks(opens, highs, lows, closes) {
+  const len = closes.length;
+  const price = closes[len-1];
+  const obs = [];
+
+  for (let i = len-20; i < len-2; i++) {
+    if (i<1) continue;
+    // 看後面2根是否有強烈方向性
+    const nextMove = closes[i+2] - closes[i+1];
+    const bullOB = closes[i] < opens[i] && nextMove > 0;  // 看空棒後跟漲 → 看多OB
+    const bearOB = closes[i] > opens[i] && nextMove < 0;  // 看多棒後跟跌 → 看空OB
+
+    if (bullOB) {
+      obs.push({ type:'BULL', top:highs[i], bot:lows[i], mid:(highs[i]+lows[i])/2, age:len-1-i });
+    }
+    if (bearOB) {
+      obs.push({ type:'BEAR', top:highs[i], bot:lows[i], mid:(highs[i]+lows[i])/2, age:len-1-i });
+    }
+  }
+
+  // 只保留價格尚未完全穿越的 OB（有效）
+  const validBullOB = obs.filter(o => o.type==='BULL' && price > o.bot && price < o.top * 1.05).slice(-2);
+  const validBearOB = obs.filter(o => o.type==='BEAR' && price < o.top && price > o.bot * 0.95).slice(-2);
+
+  // 找距離最近的有效 OB
+  const nearestBullOB = validBullOB.sort((a,b) => Math.abs(price-a.mid) - Math.abs(price-b.mid))[0] || null;
+  const nearestBearOB = validBearOB.sort((a,b) => Math.abs(price-a.mid) - Math.abs(price-b.mid))[0] || null;
+
+  // 判斷是否正在測試 OB（價格在 OB 範圍內）
+  const inBullOB = nearestBullOB && price >= nearestBullOB.bot && price <= nearestBullOB.top;
+  const inBearOB = nearestBearOB && price >= nearestBearOB.bot && price <= nearestBearOB.top;
+
+  return { nearestBullOB, nearestBearOB, inBullOB, inBearOB };
+}
+
+// 3. FVG — Fair Value Gap 公允價值缺口
+//    三根K線中間留下缺口：K1高 < K3低（看多FVG） 或 K1低 > K3高（看空FVG）
+function calcFVG(highs, lows, closes) {
+  const len = closes.length;
+  const price = closes[len-1];
+  const fvgs = [];
+
+  for (let i = len-15; i < len-2; i++) {
+    if (i<1) continue;
+    // 看多FVG：K[i-1]高 < K[i+1]低
+    if (lows[i+1] > highs[i-1]) {
+      fvgs.push({ type:'BULL', top:lows[i+1], bot:highs[i-1], mid:(lows[i+1]+highs[i-1])/2, age:len-1-i });
+    }
+    // 看空FVG：K[i-1]低 > K[i+1]高
+    if (highs[i+1] < lows[i-1]) {
+      fvgs.push({ type:'BEAR', top:lows[i-1], bot:highs[i+1], mid:(lows[i-1]+highs[i+1])/2, age:len-1-i });
+    }
+  }
+
+  // 找未填補的 FVG（價格還沒回測過的）
+  const openBullFVG = fvgs.filter(f => f.type==='BULL' && price > f.bot).slice(-3);
+  const openBearFVG = fvgs.filter(f => f.type==='BEAR' && price < f.top).slice(-3);
+
+  // 判斷是否正在填補 FVG（磁力效應）
+  const nearBullFVG = openBullFVG.find(f => Math.abs(price-f.mid)/price < 0.02);
+  const nearBearFVG = openBearFVG.find(f => Math.abs(price-f.mid)/price < 0.02);
+
+  return { openBullFVG, openBearFVG, nearBullFVG: nearBullFVG||null, nearBearFVG: nearBearFVG||null };
+}
+
+// 4. Liquidity — 流動性獵取
+//    Equal Highs/Lows = 多個K線頂部/底部幾乎相等（流動性聚集區）
+function calcLiquidity(highs, lows, closes) {
+  const len = closes.length;
+  const price = closes[len-1];
+  const tolerance = 0.002; // 0.2% 視為相等
+  let bsl = null, ssl = null; // Buy-Side Liquidity / Sell-Side Liquidity
+
+  // 找 Equal Highs（BSL = 多個相近高點 → 空方流動性）
+  const recentHighs = highs.slice(-15);
+  const maxH = Math.max(...recentHighs);
+  const equalHighs = recentHighs.filter(h => Math.abs(h-maxH)/maxH < tolerance);
+  if (equalHighs.length >= 2) bsl = maxH;
+
+  // 找 Equal Lows（SSL = 多個相近低點 → 多方流動性）
+  const recentLows = lows.slice(-15);
+  const minL = Math.min(...recentLows);
+  const equalLows = recentLows.filter(l => Math.abs(l-minL)/minL < tolerance);
+  if (equalLows.length >= 2) ssl = minL;
+
+  // 判斷是否剛獵取流動性（突破後快速反轉 = Stop Hunt）
+  const prevCandle = { h: highs[len-2], l: lows[len-2], c: closes[len-2] };
+  const curCandle  = { h: highs[len-1], l: lows[len-1], c: closes[len-1] };
+  // 多方流動性獵取：前根刺穿低點，但當根收在上方（影線獵殺）
+  const bullLiqHunt = ssl && prevCandle.l < ssl && curCandle.c > ssl;
+  // 空方流動性獵取：前根刺穿高點，但當根收在下方
+  const bearLiqHunt = bsl && prevCandle.h > bsl && curCandle.c < bsl;
+
+  return { bsl, ssl, bullLiqHunt, bearLiqHunt };
+}
+
+// ═══════════════════════════════════════
+//  評分引擎
+// ═══════════════════════════════════════
+async function scoreOne(sym, ticker) {
+  try {
+    const raw = await fetchKlines(sym);
+    if (raw.length < 30) return null;
+    const len    = raw.length;
+    const closes = raw.map(k=>+k[4]);
+    const highs  = raw.map(k=>+k[2]);
+    const lows   = raw.map(k=>+k[3]);
+    const vols   = raw.map(k=>+k[5]);
+
+    // ── 計算所有指標 ──
+    const rsi     = calcRsi(closes);
+    const macd    = calcMacd(closes);
+    const stoch   = calcStochRsi(closes);
+    const bb      = calcBB(closes);
+    const atr     = calcAtr(highs, lows, closes);
+    const atrPct  = atr/closes[len-1]*100;
+    const obv     = calcObv(closes, vols);
+    const sr      = calcSR(highs, lows, closes);
+
+    const e8      = ema(closes, 8);
+    const e21     = ema(closes, 21);
+    const e55     = ema(closes, 55);
+    const price   = closes[len-1];
+    const mom12h  = (price - closes[len-13])/closes[len-13]*100;
+    const mom6h   = (price - closes[len-7])/closes[len-7]*100;
+
+    // 成交量異動
+    let volSum=0; for(let i=len-20;i<len;i++) volSum+=vols[i];
+    const volRatio = vols[len-1]/((volSum/20)+1e-9);
+
+    const opens   = raw.map(k=>+k[1]);
+    const funding = await fetchFunding(sym);
+
+    // ── SMC 分析 ──
+    const ms  = calcMarketStructure(highs, lows);
+    const ob  = calcOrderBlocks(opens, highs, lows, closes);
+    const fvg = calcFVG(highs, lows, closes);
+    const liq = calcLiquidity(highs, lows, closes);
+
+    // ── RSI 背離 ──
+    const div = calcRsiDivergence(closes, highs, lows);
+
+    // ── 評分（滿分100，各項加權） ──
+    let score = 0;
+    const signals = [];   // 記錄觸發的信號
+
+    // 1. MACD (20分)
+    const macdBull = macd.hist>0 && macd.hist>macd.prevHist;  // 金叉/柱增長
+    const macdBear = macd.hist<0 && macd.hist<macd.prevHist;
+    if (macdBull) { score+=15; signals.push('MACD金叉'); }
+    else if (macdBear) { score+=15; signals.push('MACD死叉'); }
+    else if (Math.abs(macd.hist)>0) score+=5;
+    // macd 強度
+    score += Math.min(Math.abs(macd.hist/closes[len-1])*5000, 5);
+
+    // 2. RSI 背離優先 + 超買超賣輔助 (20分)
+    // 背離是主要信號，超買超賣只是輔助參考，不直接給多空方向
+    if (div.type === 'BULL_DIV') {
+      // 看多背離（底部蓄力，做多信號）
+      score += 15 + div.strength;
+      signals.push(div.label);
+    } else if (div.type === 'BEAR_DIV') {
+      // 看空背離（頂部衰竭，做空信號）
+      score += 15 + div.strength;
+      signals.push(div.label);
+    } else if (div.type === 'HIDDEN_BULL') {
+      // 隱藏看多（趨勢延續做多）
+      score += 10 + div.strength;
+      signals.push(div.label);
+    } else if (div.type === 'HIDDEN_BEAR') {
+      // 隱藏看空（趨勢延續做空）
+      score += 10 + div.strength;
+      signals.push(div.label);
+    } else {
+      // 無背離：超買超賣作輔助（但不代表方向，僅加分）
+      if (rsi<30)       { score+=8; signals.push('RSI超賣區'); }
+      else if (rsi>70)  { score+=8; signals.push('RSI超買區'); }
+      else if (rsi<40)  score+=4;
+      else if (rsi>60)  score+=4;
+      else              score+=1;
+    }
+
+    // 3. Stoch RSI (10分)
+    if (stoch.k<20)      { score+=10; signals.push('Stoch超賣'); }
+    else if (stoch.k>80) { score+=10; signals.push('Stoch超買'); }
+    else if (stoch.k<35) score+=5;
+    else if (stoch.k>65) score+=5;
+
+    // 4. EMA 趨勢排列 (15分)
+    const emaBull = price>e8 && e8>e21 && e21>e55;  // 多頭排列
+    const emaBear = price<e8 && e8<e21 && e21<e55;  // 空頭排列
+    if (emaBull)      { score+=15; signals.push('EMA多頭排列'); }
+    else if (emaBear) { score+=15; signals.push('EMA空頭排列'); }
+    else if (price>e8 && e8>e21) score+=8;
+    else if (price<e8 && e8<e21) score+=8;
+    else score+=2;
+
+    // 5. Bollinger Bands (10分)
+    if (bb.pct<5)       { score+=10; signals.push('BB突破下軌'); }
+    else if (bb.pct>95) { score+=10; signals.push('BB突破上軌'); }
+    else if (bb.pct<20) score+=5;
+    else if (bb.pct>80) score+=5;
+    // 帶寬擴張（波動加劇）
+    if (bb.bw>8) score+=Math.min(bb.bw*0.3, 5);
+
+    // 6. 動量 (10分)
+    score += Math.min(Math.abs(mom12h)*1.5, 7);
+    score += Math.min(Math.abs(mom6h)*2, 3);
+    if (Math.abs(mom12h)>5) signals.push(`動量${mom12h>0?'+':''}${mom12h.toFixed(1)}%`);
+
+    // 7. OBV 量能 (10分)
+    if (obv.trend===1)       { score+=8; signals.push('OBV量增'); }
+    else if (obv.trend===-1) { score+=8; signals.push('OBV量縮'); }
+    score += Math.min(Math.abs(obv.slope)*0.1, 2);
+
+    // 8. 成交量異動 (5分)
+    score += Math.min(volRatio*5, 5);
+    if (volRatio>2) signals.push(`放量${volRatio.toFixed(1)}x`);
+
+    // 9. 資金費率 (5分)
+    score += Math.min(Math.abs(funding)*5000, 5);
+    if (Math.abs(funding)>0.001) signals.push(`費率${funding>0?'+':''}${(funding*100).toFixed(3)}%`);
+
+    // 10. SMC — 市場結構 BOS/CHoCH (10分)
+    if (ms.msType==='BULLISH') { score+=5; signals.push('SMC結構看多'); }
+    else if (ms.msType==='BEARISH') { score+=5; signals.push('SMC結構看空'); }
+    if (ms.bosUp)   { score+=5; signals.push('SMC突破結構↑'); }
+    if (ms.bosDown) { score+=5; signals.push('SMC突破結構↓'); }
+
+    // 11. SMC — Order Block (10分)
+    if (ob.inBullOB) { score+=10; signals.push('測試看多OB'); }
+    else if (ob.inBearOB) { score+=10; signals.push('測試看空OB'); }
+    else if (ob.nearestBullOB && Math.abs(price-ob.nearestBullOB.mid)/price<0.03) { score+=5; signals.push('靠近看多OB'); }
+    else if (ob.nearestBearOB && Math.abs(price-ob.nearestBearOB.mid)/price<0.03) { score+=5; signals.push('靠近看空OB'); }
+
+    // 12. SMC — FVG 缺口 (5分)
+    if (fvg.nearBullFVG) { score+=5; signals.push('FVG多方缺口'); }
+    else if (fvg.nearBearFVG) { score+=5; signals.push('FVG空方缺口'); }
+
+    // 13. SMC — 流動性獵取 (10分，最高信號）
+    if (liq.bullLiqHunt) { score+=10; signals.push('🎯流動性獵多'); }
+    else if (liq.bearLiqHunt) { score+=10; signals.push('🎯流動性獵空'); }
+
+    score = Math.min(Math.round(score*10)/10, 100);
+
+    // ── 方向判斷（傳統指標 + SMC + RSI背離 綜合） ──
+    let bullCount=0, bearCount=0;
+
+    // 傳統指標（RSI 超買超賣不代表方向，改由背離決定）
+    if (macd.hist>0) bullCount++; if (macd.hist<0) bearCount++;
+    if (stoch.k>60) bullCount++; if (stoch.k<40) bearCount++;
+    if (emaBull) bullCount+=2; if (emaBear) bearCount+=2;
+    if (mom12h>2) bullCount++; if (mom12h<-2) bearCount++;
+    if (obv.trend>0) bullCount++; if (obv.trend<0) bearCount++;
+    if (bb.pct>60) bullCount++; if (bb.pct<40) bearCount++;
+
+    // RSI 背離（最重要，各算3票）
+    // 看多背離 → 看多信號（無論RSI在超買還是超賣區）
+    if (div.type === 'BULL_DIV' || div.type === 'HIDDEN_BULL')  bullCount+=3;
+    // 看空背離 → 看空信號（無論RSI在超買還是超賣區）
+    if (div.type === 'BEAR_DIV' || div.type === 'HIDDEN_BEAR')  bearCount+=3;
+    // 無背離時，RSI 極值才算小幅輔助
+    if (!div.type) {
+      if (rsi>65) bullCount++;   // 趨勢很強才算多
+      if (rsi<35) bearCount++;   // 超賣才算空
+    }
+
+    // SMC 加權（結構+流動性各算2票）
+    if (ms.msType==='BULLISH' || ms.bosUp)   bullCount+=2;
+    if (ms.msType==='BEARISH' || ms.bosDown) bearCount+=2;
+    if (ob.inBullOB || liq.bullLiqHunt)  bullCount+=2;
+    if (ob.inBearOB || liq.bearLiqHunt)  bearCount+=2;
+    if (fvg.nearBullFVG) bullCount++;
+    if (fvg.nearBearFVG) bearCount++;
+
+    const direction = bullCount>=6?'LONG' : bearCount>=6?'SHORT' : 'SIDE';
+    const strategy  = atrPct < 0.8 ? 'RANGE' : 'TREND';
+    const signal    = score>=70?'STRONG':score>=50?'MEDIUM':'WEAK';
+    const cat       = getCat(sym);
+
+    // ── 計算進場/止損/止盈位 ──
+    // 用 ATR 做動態計算
+    const atrAbs = atr;  // 原始 ATR（非%）
+    let entry, sl, tp1, tp2, tp3, rr;
+
+    if (direction === 'LONG') {
+      // 做多：止損在支撐下方，目標往上
+      entry = price;
+      sl    = Math.min(price - atrAbs * 1.5, sr.support * 0.998); // 確保 sl < entry
+      tp1   = price + atrAbs * 1.5;
+      tp2   = price + atrAbs * 2.5;
+      tp3   = Math.max(price + atrAbs * 4, sr.resist * 0.999);    // 確保 tp3 > tp2
+      // 保證順序 tp1 < tp2 < tp3
+      tp2   = Math.max(tp2, tp1 * 1.001);
+      tp3   = Math.max(tp3, tp2 * 1.001);
+      rr    = (tp2 - entry) / (entry - sl);
+    } else if (direction === 'SHORT') {
+      // 做空：止損在壓力上方，目標往下
+      entry = price;
+      sl    = Math.max(price + atrAbs * 1.5, sr.resist * 1.002);  // 確保 sl > entry
+      tp1   = price - atrAbs * 1.5;
+      tp2   = price - atrAbs * 2.5;
+      tp3   = Math.min(price - atrAbs * 4, sr.support * 1.001);   // 確保 tp3 < tp2
+      // 保證順序 tp1 > tp2 > tp3
+      tp2   = Math.min(tp2, tp1 * 0.999);
+      tp3   = Math.min(tp3, tp2 * 0.999);
+      rr    = (entry - tp2) / (sl - entry);
+    } else {
+      // 觀望：只給參考區間
+      entry = price;
+      sl    = price - atrAbs * 1;
+      tp1   = price + atrAbs * 1;
+      tp2   = price + atrAbs * 2;
+      tp3   = price + atrAbs * 3;
+      rr    = 2;
+    }
+
+    // 格式化價格輔助
+    const fmtP = v => v>=10000?v.toLocaleString('en',{maximumFractionDigits:0}):v>=1?+v.toFixed(3):+v.toFixed(5);
+
+    return {
+      sym, score, price,
+      rsi:      Math.round(rsi*10)/10,
+      macdHist: Math.round(macd.hist/price*10000)/100,
+      stochK:   stoch.k,
+      bbPct:    bb.pct,
+      bbBw:     bb.bw,
+      e8, e21, e55,
+      momentum: Math.round(mom12h*100)/100,
+      mom6h:    Math.round(mom6h*100)/100,
+      volRatio: Math.round(volRatio*100)/100,
+      atrPct:   Math.round(atrPct*100)/100,
+      funding:  Math.round(funding*1e6)/10000,
+      chg24:    Math.round(ticker.chg24*100)/100,
+      vol24:    ticker.vol24,
+      obvTrend: obv.trend,
+      toResist: sr.toResist,
+      toSupport:sr.toSupport,
+      signals:  signals.slice(0,6),
+      // SMC 分析結果
+      smcStruct:  ms.msType,
+      smcBOS:     ms.bosUp ? 'UP' : ms.bosDown ? 'DOWN' : null,
+      smcInBullOB: ob.inBullOB,
+      smcInBearOB: ob.inBearOB,
+      smcBullOB:  ob.nearestBullOB ? fmtP(ob.nearestBullOB.mid) : null,
+      smcBearOB:  ob.nearestBearOB ? fmtP(ob.nearestBearOB.mid) : null,
+      smcFvgBull: fvg.nearBullFVG ? fmtP(fvg.nearBullFVG.mid) : null,
+      smcFvgBear: fvg.nearBearFVG ? fmtP(fvg.nearBearFVG.mid) : null,
+      smcLiqBull: liq.bullLiqHunt,
+      smcLiqBear: liq.bearLiqHunt,
+      smcSSL:     liq.ssl ? fmtP(liq.ssl) : null,
+      smcBSL:     liq.bsl ? fmtP(liq.bsl) : null,
+      // RSI 背離
+      divType:    div.type,
+      divLabel:   div.label,
+      divStrength:div.strength,
+      // 交易參數
+      entry:    fmtP(entry),
+      sl:       fmtP(sl),
+      tp1:      fmtP(tp1),
+      tp2:      fmtP(tp2),
+      tp3:      fmtP(tp3),
+      slPct:    Math.abs((sl-entry)/entry*100).toFixed(2),
+      tp2Pct:   Math.abs((tp2-entry)/entry*100).toFixed(2),
+      rr:       Math.round(rr*10)/10,
+      direction, strategy, signal, cat,
+    };
+  } catch(e) { return null; }
+}
+
+// ═══════════════════════════════════════
+//  SCAN
+// ═══════════════════════════════════════
+async function runScan(tickerMap) {
+  if (scanning) return;
+  scanning = true;
+  $('hBadge').style.display = '';
+  $('progWrap').style.display = '';
+
+  // 取成交量前 SCAN_N
+  const cands = [...tickerMap.entries()]
+    .sort((a,b) => b[1].vol24 - a[1].vol24)
+    .slice(0, SCAN_N);
+
+  $('hScan').textContent = cands.length;
+  setDot('yellow', `掃描 ${cands.length} 個合約 K 線中...`);
+
+  const results = [];
+  for (let i=0; i<cands.length; i++) {
+    const [sym, ticker] = cands[i];
+    // 更新進度
+    const pct = Math.round((i+1)/cands.length*100);
+    $('progFill').style.width = pct+'%';
+    $('progLabel').textContent = `${i+1}/${cands.length} ${sym.replace('USDT','')} (${pct}%)`;
+
+    const info = await scoreOne(sym, ticker);
+    if (info) results.push(info);
+    if (i % 5 === 0) await new Promise(r=>setTimeout(r,50));
+  }
+
+  results.sort((a,b) => b.score-a.score);
+  allData = results.slice(0, SHOW_N);
+  wsReady = true;
+
+  $('hSig').textContent   = allData.length;
+  $('hTime').textContent  = now();
+  $('hBadge').style.display = 'none';
+  $('progWrap').style.display = 'none';
+  cdSec = RESCAN/1000;
+
+  setDot('green', `✅ 掃描完成 · ${allData.length} 個信號 · ${now()}`);
+
+  checkSimPositions();  // 自動止損止盈
+  runAutoTrade();       // 全自動開倉
+  if (curView === 'rank') renderRank();
+  else if (curView === 'sim') renderSim();
+  else renderCards();
+
+  scanning = false;
+}
+
+// ═══════════════════════════════════════
+//  FILTER
+// ═══════════════════════════════════════
+function filtered() {
+  return allData.filter(d => {
+    if (curFilter==='ALL')    return true;
+    if (curFilter==='LONG')   return d.direction==='LONG';
+    if (curFilter==='SHORT')  return d.direction==='SHORT';
+    if (curFilter==='SIDE')   return d.direction==='SIDE';
+    if (curFilter==='STRONG') return d.signal==='STRONG';
+    if (curFilter==='TREND')  return d.strategy==='TREND';
+    if (curFilter==='RANGE')  return d.strategy==='RANGE';
+    // 幣種分類
+    return d.cat === curFilter;
+  });
+}
+
+// ═══════════════════════════════════════
+//  RENDER CARDS
+// ═══════════════════════════════════════
+const medals = ['🥇','🥈','🥉'];
+
+function renderCards() {
+  const grid = $('grid');
+  const data = filtered();
+
+  if (!data.length) {
+    grid.innerHTML = `<div class="state-box"><p style="color:var(--muted)">此篩選條件目前無信號</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = data.map((d,i) => {
+    const dCls = d.direction==='LONG'?'long':d.direction==='SHORT'?'short':'side';
+    const dLbl = d.direction==='LONG'?'▲ 做多':d.direction==='SHORT'?'▼ 做空':'↔ 觀望';
+    const dBdg = d.direction==='LONG'?'dir-long':d.direction==='SHORT'?'dir-short':'dir-side';
+    const sc   = scColor(d.score);
+    const rank = i<3 ? medals[i] : `#${i+1}`;
+    const pStr = d.price>=10000 ? d.price.toLocaleString('en',{maximumFractionDigits:0})
+               : d.price>=1    ? d.price.toLocaleString('en',{maximumFractionDigits:3})
+               : d.price.toFixed(5);
+    const sTtag = d.strategy==='TREND'
+      ? '<span class="tag tag-trend">趨勢追蹤</span>'
+      : '<span class="tag tag-side">區間震盪</span>';
+    const sITag = d.signal==='STRONG' ? '<span class="tag tag-strong">🔥 強信號</span>'
+                : d.signal==='MEDIUM' ? '<span class="tag tag-medium">⚡ 中信號</span>'
+                : '<span class="tag tag-weak">弱信號</span>';
+    const catTag = `<span class="tag tag-cat">${CAT_LABEL[d.cat]||d.cat}</span>`;
+    const volStr = d.vol24>=1e9?(d.vol24/1e9).toFixed(1)+'B':(d.vol24/1e6).toFixed(0)+'M';
+
+    return `<div class="card ${dCls}">
+<div class="card-top">
+  <div class="card-rank">${rank}</div>
+  <div>
+    <div class="coin-name">${d.sym.replace('USDT','')}<span>/USDT</span></div>
+    <div class="coin-price">$${pStr}</div>
+  </div>
+  <span class="dir-badge ${dBdg}">${dLbl}</span>
+</div>
+<div class="score-row" title="綜合評分（依RSI、動量、趨勢、成交量、ATR、資金費率計算）">
+  <span class="score-lbl">評分</span>
+  <div class="bar-track"><div class="bar-fill" style="width:${Math.min(d.score,100)}%;background:${sc}"></div></div>
+  <span class="score-num" style="color:${sc}">${d.score}</span>
+</div>
+<div class="metrics">
+  <div class="metric" title="RSI 數值與背離狀態（背離比超買超賣更重要）">
+    <div class="metric-lbl">RSI${d.divType?` <span style="font-size:.6rem;padding:1px 4px;border-radius:3px;background:${d.divType.includes('BULL')?'rgba(0,230,118,.2)':'rgba(255,64,96,.2)'}">背離</span>`:''}</div>
+    <div class="metric-val ${d.divType==='BULL_DIV'||d.divType==='HIDDEN_BULL'?'pos':d.divType==='BEAR_DIV'||d.divType==='HIDDEN_BEAR'?'neg':d.rsi>65?'pos':d.rsi<35?'neg':'neu'}">${d.rsi}</div>
+  </div>
+  <div class="metric" title="近12小時動量"><div class="metric-lbl">12h動量</div><div class="metric-val ${pc(d.momentum)}">${fmt(d.momentum,2,true)}%</div></div>
+  <div class="metric" title="MACD 柱狀值（相對價格%）"><div class="metric-lbl">MACD柱</div><div class="metric-val ${pc(d.macdHist)}">${fmt(d.macdHist,3,true)}%</div></div>
+  <div class="metric" title="Stochastic RSI：＞80超買，＜20超賣"><div class="metric-lbl">StochRSI</div><div class="metric-val ${d.stochK>80?'pos':d.stochK<20?'neg':'neu'}">${d.stochK}</div></div>
+  <div class="metric" title="Bollinger Bands %B：＞95觸上軌，＜5觸下軌"><div class="metric-lbl">BB%</div><div class="metric-val ${d.bbPct>80?'pos':d.bbPct<20?'neg':'neu'}">${d.bbPct}%</div></div>
+  <div class="metric" title="OBV 量能趨勢"><div class="metric-lbl">OBV</div><div class="metric-val ${d.obvTrend>0?'pos':d.obvTrend<0?'neg':'neu'}">${d.obvTrend>0?'↑增量':d.obvTrend<0?'↓縮量':'→平'}</div></div>
+  <div class="metric" title="距離近20根壓力位的距離%"><div class="metric-lbl">離壓力</div><div class="metric-val neu">${d.toResist}%</div></div>
+  <div class="metric" title="距離近20根支撐位的距離%"><div class="metric-lbl">離支撐</div><div class="metric-val neu">${d.toSupport}%</div></div>
+  <div class="metric" title="ATR 波動幅度%"><div class="metric-lbl">波動ATR</div><div class="metric-val neu">${d.atrPct}%</div></div>
+  <div class="metric" title="資金費率"><div class="metric-lbl">資金費率</div><div class="metric-val ${pc(d.funding)}">${fmt(d.funding,4,true)}%</div></div>
+</div>
+${d.direction!=='SIDE' ? `<div class="trade-box ${d.direction==='LONG'?'trade-long':'trade-short'}">
+  <div class="trade-title">${d.direction==='LONG'?'📈 做多計劃':'📉 做空計劃'}&nbsp;<span class="trade-rr">風報比 1:${d.rr}</span></div>
+  <div class="trade-row">
+    <div class="trade-item"><div class="trade-lbl">進場位</div><div class="trade-val trade-entry">$${d.entry}</div></div>
+    <div class="trade-item"><div class="trade-lbl">止損 (-${d.slPct}%)</div><div class="trade-val trade-sl">$${d.sl}</div></div>
+  </div>
+  <div class="trade-row">
+    <div class="trade-item"><div class="trade-lbl">目標1 (TP1)</div><div class="trade-val trade-tp">$${d.tp1}</div></div>
+    <div class="trade-item"><div class="trade-lbl">目標2 (${d.direction==='SHORT'?'-':'+'}${d.tp2Pct}%)</div><div class="trade-val trade-tp">$${d.tp2}</div></div>
+    <div class="trade-item"><div class="trade-lbl">目標3 (TP3)</div><div class="trade-val trade-tp">$${d.tp3}</div></div>
+  </div>
+  ${d.signals.length?`<div class="trade-signals">${d.signals.map(s=>`<span class="tsig">${s}</span>`).join('')}</div>`:''}
+  ${(()=>{
+    // SMC 區塊
+    const smcTags = [];
+    if (d.smcStruct==='BULLISH') smcTags.push('<span class="smc-tag smc-bull">📶 結構看多</span>');
+    if (d.smcStruct==='BEARISH') smcTags.push('<span class="smc-tag smc-bear">📶 結構看空</span>');
+    if (d.smcBOS==='UP')   smcTags.push('<span class="smc-tag smc-bull">🔺 BOS突破</span>');
+    if (d.smcBOS==='DOWN') smcTags.push('<span class="smc-tag smc-bear">🔻 BOS破底</span>');
+    if (d.smcInBullOB) smcTags.push('<span class="smc-tag smc-bull smc-hot">🟢 OB看多區</span>');
+    if (d.smcInBearOB) smcTags.push('<span class="smc-tag smc-bear smc-hot">🔴 OB看空區</span>');
+    if (d.smcFvgBull) smcTags.push(`<span class="smc-tag smc-bull">▣ FVG多 $${d.smcFvgBull}</span>`);
+    if (d.smcFvgBear) smcTags.push(`<span class="smc-tag smc-bear">▣ FVG空 $${d.smcFvgBear}</span>`);
+    if (d.smcLiqBull) smcTags.push('<span class="smc-tag smc-bull smc-hot">🎯 獵取多方流動性</span>');
+    if (d.smcLiqBear) smcTags.push('<span class="smc-tag smc-bear smc-hot">🎯 獵取空方流動性</span>');
+    if (d.smcSSL) smcTags.push(`<span class="smc-tag smc-neu">SSL $${d.smcSSL}</span>`);
+    if (d.smcBSL) smcTags.push(`<span class="smc-tag smc-neu">BSL $${d.smcBSL}</span>`);
+    // RSI 背離標籤（最高優先，放最前面）
+    if (d.divType === 'BULL_DIV')    smcTags.unshift('<span class="smc-tag smc-bull smc-hot">📊 RSI看多背離</span>');
+    if (d.divType === 'BEAR_DIV')    smcTags.unshift('<span class="smc-tag smc-bear smc-hot">📊 RSI看空背離</span>');
+    if (d.divType === 'HIDDEN_BULL') smcTags.unshift('<span class="smc-tag smc-bull">📊 RSI隱藏看多</span>');
+    if (d.divType === 'HIDDEN_BEAR') smcTags.unshift('<span class="smc-tag smc-bear">📊 RSI隱藏看空</span>');
+    return smcTags.length ? `<div class="smc-row">${smcTags.join('')}</div>` : '';
+  })()}
+  <button class="open-sim-btn ${simPositions.find(p=>p.sym===d.sym)?'active':''}"
+    onclick="simOpen(${JSON.stringify(d).replace(/"/g,'&quot;')})"
+    id="simBtn_${d.sym}">
+    ${simPositions.find(p=>p.sym===d.sym)?'✅ 已開倉':'🎮 模擬開倉'}
+  </button>
+</div>` : `<div class="card-foot">${catTag}${sTtag}${sITag}</div>`}
+</div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════
+//  RENDER RANK
+// ═══════════════════════════════════════
+function renderRank() {
+  const tbl = $('rankTable');
+  if (!allData.length) {
+    tbl.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:40px;color:var(--muted)">掃描完成後才能顯示排行榜</td></tr>';
+    return;
+  }
+
+  const data = [...filtered()].sort((a,b) => {
+    const va=a[rankSort.key]??0, vb=b[rankSort.key]??0;
+    return rankSort.asc ? va-vb : vb-va;
+  });
+
+  const cols = [
+    {key:'score',    lbl:'評分'},
+    {key:'sym',      lbl:'合約',    nosort:true},
+    {key:'cat',      lbl:'分類',    nosort:true},
+    {key:'direction',lbl:'方向',    nosort:true},
+    {key:'price',    lbl:'現價'},
+    {key:'sl',       lbl:'止損',    nosort:true},
+    {key:'tp2',      lbl:'目標TP2', nosort:true},
+    {key:'rr',       lbl:'風報比'},
+    {key:'chg24',    lbl:'24h漲跌'},
+    {key:'rsi',      lbl:'RSI'},
+    {key:'macdHist', lbl:'MACD'},
+    {key:'stochK',   lbl:'Stoch'},
+    {key:'atrPct',   lbl:'ATR%'},
+    {key:'funding',  lbl:'費率'},
+  ];
+
+  const thead = cols.map(c => {
+    if (c.nosort) return `<th>${c.lbl}</th>`;
+    const cls = rankSort.key===c.key ? (rankSort.asc?'asc':'desc') : '';
+    return `<th class="${cls}" onclick="doRankSort('${c.key}')">${c.lbl}</th>`;
+  }).join('');
+
+  const tbody = data.map((d,i) => {
+    const rnk  = i<3 ? medals[i] : `<span style="color:var(--muted);font-family:var(--mono);font-size:.75rem">#${i+1}</span>`;
+    const sc   = scColor(d.score);
+    const dLbl = d.direction==='LONG'
+      ? `<span style="color:var(--green);font-weight:600">▲ 做多</span>`
+      : d.direction==='SHORT'
+      ? `<span style="color:var(--red);font-weight:600">▼ 做空</span>`
+      : `<span style="color:var(--muted)">↔ 觀望</span>`;
+    const slCell = d.direction!=='SIDE'
+      ? `<span style="color:var(--red);font-family:var(--mono)">$${d.sl}</span><span style="color:var(--muted);font-size:.65rem"> -${d.slPct}%</span>`
+      : `<span style="color:var(--muted)">-</span>`;
+    const tpCell = d.direction!=='SIDE'
+      ? `<span style="color:var(--green);font-family:var(--mono)">$${d.tp2}</span><span style="color:var(--muted);font-size:.65rem"> ${d.direction==='SHORT'?'-':'+'}${d.tp2Pct}%</span>`
+      : `<span style="color:var(--muted)">-</span>`;
+    const rrCell = d.direction!=='SIDE'
+      ? `<span style="color:var(--accent);font-family:var(--mono)">1:${d.rr}</span>`
+      : `<span style="color:var(--muted)">-</span>`;
+    return `<tr>
+      <td><div class="sbar">${rnk}&nbsp;<div class="sbar-track"><div class="sbar-fill" style="width:${Math.min(d.score,100)}%;background:${sc}"></div></div>&nbsp;<b style="color:${sc}">${d.score}</b></div></td>
+      <td><b>${d.sym.replace('USDT','')}</b><span style="color:var(--muted);font-size:.72rem">/USDT</span></td>
+      <td><span style="font-size:.7rem;color:var(--purple)">${CAT_LABEL[d.cat]||d.cat}</span></td>
+      <td>${dLbl}</td>
+      <td style="font-family:var(--mono)">$${d.price}</td>
+      <td>${slCell}</td>
+      <td>${tpCell}</td>
+      <td>${rrCell}</td>
+      <td class="${pc(d.chg24)}" style="font-family:var(--mono)">${fmt(d.chg24,2,true)}%</td>
+      <td class="${d.rsi>65?'pos':d.rsi<35?'neg':'neu'}" style="font-family:var(--mono)">${d.rsi}</td>
+      <td class="${pc(d.macdHist)}" style="font-family:var(--mono)">${fmt(d.macdHist,2,true)}%</td>
+      <td class="${d.stochK>80?'pos':d.stochK<20?'neg':'neu'}" style="font-family:var(--mono)">${d.stochK}</td>
+      <td style="font-family:var(--mono);color:var(--muted)">${d.atrPct}%</td>
+      <td class="${pc(d.funding)}" style="font-family:var(--mono)">${fmt(d.funding,4,true)}%</td>
+    </tr>`;
+  }).join('');
+
+  tbl.innerHTML = `<thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody>`;
+}
+
+function doRankSort(key) {
+  if (rankSort.key===key) rankSort.asc = !rankSort.asc;
+  else { rankSort.key=key; rankSort.asc=false; }
+  renderRank();
+}
+
+// ═══════════════════════════════════════
+//  VIEW TOGGLE
+// ═══════════════════════════════════════
+function setView(v) {
+  curView = v;
+  $('cardView').style.display = v==='card' ? '' : 'none';
+  $('rankView').style.display = v==='rank' ? '' : 'none';
+  const on  = v==='card' ? $('vCard') : $('vRank');
+  const off = v==='card' ? $('vRank') : $('vCard');
+  on.style.cssText  = 'background:rgba(0,200,255,.1);border-color:var(--accent);color:var(--accent)';
+  off.style.cssText = '';
+  if (v==='rank') renderRank();
+  else renderCards();
+}
+
+// ═══════════════════════════════════════
+//  NAV FILTER
+// ═══════════════════════════════════════
+document.querySelectorAll('.nbtn[data-f]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nbtn[data-f]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    curFilter = btn.dataset.f;
+    if (curView==='rank') renderRank(); else renderCards();
+  });
+});
+
+// ═══════════════════════════════════════
+//  TIMER
+// ═══════════════════════════════════════
+setInterval(() => {
+  if (cdSec > 0) cdSec--;
+  const m = Math.floor(cdSec/60), s = cdSec%60;
+  $('cdTimer').textContent = wsReady ? `${m}m ${String(s).padStart(2,'0')}s` : '初始化...';
+  if (cdSec===0 && wsReady && !scanning) {
+    boot();
+  }
+}, 1000);
+
+// ═══════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════
+async function boot() {
+  try {
+    setDot('yellow', '抓取全市場行情...');
+    const tickerMap = await fetchTickers();
+    setDot('green', `取得 ${tickerMap.size} 個合約，開始掃描 K 線...`);
+    await runScan(tickerMap);
+  } catch(e) {
+    setDot('red', `連線失敗：${e.message}，10秒後重試...`);
+    setTimeout(boot, 10000);
+  }
+}
+
+boot();
+
+// ═══════════════════════════════════════
+//  即時價格監控（每30秒）
+// ═══════════════════════════════════════
+let priceCache = {};  // sym → 最新價格
+
+async function priceWatcher() {
+  if (!simPositions.length) return;  // 無持倉不抓
+
+  try {
+    // 只抓有持倉的幣
+    const syms = simPositions.map(p => p.sym);
+    // 批次抓價格（用 bookTicker 最快，只回現價）
+    const promises = syms.map(sym =>
+      fetch(`${REST}/fapi/v1/ticker/price?symbol=${sym}`)
+        .then(r => r.json())
+        .catch(() => null)
+    );
+    const results = await Promise.all(promises);
+    results.forEach(r => {
+      if (r && r.symbol && r.price) priceCache[r.symbol] = +r.price;
+    });
+
+    // 用最新價格檢查止損止盈
+    let triggered = false;
+    for (const pos of [...simPositions]) {
+      const p = priceCache[pos.sym];
+      if (!p) continue;
+
+      // 更新 allData 中的現價（供持倉顯示用）
+      const ad = allData.find(d => d.sym === pos.sym);
+      if (ad) ad.price = p;
+
+      let closePrice = null, reason = null;
+
+      if (pos.direction === 'LONG') {
+        if (p <= pos.sl)       { closePrice = pos.sl;  reason = '🔴 止損'; }
+        else if (p >= pos.tp3) { closePrice = pos.tp3; reason = '🏆 目標TP3'; }
+        else if (p >= pos.tp2) { closePrice = pos.tp2; reason = '🟢 目標TP2'; }
+      } else {
+        if (p >= pos.sl)       { closePrice = pos.sl;  reason = '🔴 止損'; }
+        else if (p <= pos.tp3) { closePrice = pos.tp3; reason = '🏆 目標TP3'; }
+        else if (p <= pos.tp2) { closePrice = pos.tp2; reason = '🟢 目標TP2'; }
+      }
+
+      if (closePrice !== null) {
+        _doClose(pos, closePrice, reason);
+        triggered = true;
+      }
+    }
+
+    // 有持倉時更新顯示
+    if (curView === 'sim') renderSim();
+    else {
+      // 更新 header 未實現損益提示
+      updateSimHeader();
+    }
+
+  } catch(e) { /* 靜默失敗 */ }
+}
+
+function updateSimHeader() {
+  // 計算未實現損益顯示在 header
+  let unrealized = 0;
+  for (const pos of simPositions) {
+    const p = priceCache[pos.sym] || pos.entry;
+    const diff = pos.direction === 'LONG' ? p - pos.entry : pos.entry - p;
+    unrealized += diff / pos.entry * pos.size * pos.lev;
+  }
+  if (simPositions.length > 0) {
+    const c = unrealized >= 0 ? 'var(--green)' : 'var(--red)';
+    setDot('green', `✅ 監控中 · 持倉${simPositions.length}筆 · 未實現損益 <span style="color:${c}">${unrealized>=0?'+':''}$${unrealized.toFixed(2)}</span>`);
+  }
+}
+
+// 啟動價格監控（每30秒）
+setInterval(priceWatcher, 30 * 1000);
+
+// ═══════════════════════════════════════
+//  模擬交易系統
+// ═══════════════════════════════════════
+const SIM_INIT = 100;
+let simBalance   = loadSim('simBalance', SIM_INIT);
+let simPositions = loadSim('simPositions', []);
+let simHistory   = loadSim('simHistory', []);
+let autoMode     = loadSim('autoMode', false);  // 全自動模式開關
+
+function loadSim(key, def) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch { return def; }
+}
+function saveSim() {
+  try {
+    localStorage.setItem('simBalance',   JSON.stringify(simBalance));
+    localStorage.setItem('simPositions', JSON.stringify(simPositions));
+    localStorage.setItem('simHistory',   JSON.stringify(simHistory));
+  } catch {}
+}
+
+function simReset() {
+  if (!confirm('確定要重置模擬帳戶？所有記錄將清除。')) return;
+  simBalance = SIM_INIT; simPositions = []; simHistory = [];
+  saveSim(); renderSim(); renderCards();
+}
+
+// ── 全自動模式 ──
+const autoLogs = [];
+
+function addLog(msg) {
+  const t = new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  autoLogs.unshift(`[${t}] ${msg}`);
+  if (autoLogs.length > 50) autoLogs.pop();
+  const el = $('autoLogInner');
+  if (el) el.innerHTML = autoLogs.map(l => `<div>${l}</div>`).join('');
+}
+
+function toggleAuto() {
+  autoMode = !autoMode;
+  try { localStorage.setItem('autoMode', JSON.stringify(autoMode)); } catch {}
+  updateAutoUI();
+  if (autoMode) {
+    addLog('✅ 全自動模式已開啟，等待下次掃描...');
+    // 立即跑一次
+    if (allData.length) runAutoTrade();
+  } else {
+    addLog('⏸ 全自動模式已關閉');
+  }
+}
+
+function updateAutoUI() {
+  const box = $('autoBox');
+  const btn = $('autoToggleBtn');
+  const st  = $('autoStatus');
+  const log = $('autoLog');
+  if (!box) return;
+  if (autoMode) {
+    box.style.borderColor = 'rgba(0,230,118,.5)';
+    box.style.background  = 'rgba(0,230,118,.05)';
+    st.textContent  = '運行中 🟢';
+    st.style.color  = 'var(--green)';
+    btn.textContent = '關閉自動交易';
+    btn.style.background = 'rgba(255,64,96,.12)';
+    btn.style.borderColor = 'rgba(255,64,96,.35)';
+    btn.style.color = 'var(--red)';
+    if (log) log.style.display = '';
+  } else {
+    box.style.borderColor = 'var(--border)';
+    box.style.background  = '';
+    st.textContent  = '關閉';
+    st.style.color  = 'var(--muted)';
+    btn.textContent = '開啟自動交易';
+    btn.style.background = 'rgba(0,230,118,.12)';
+    btn.style.borderColor = 'rgba(0,230,118,.35)';
+    btn.style.color = 'var(--green)';
+  }
+}
+
+// 每次掃描完呼叫
+function runAutoTrade() {
+  if (!autoMode) return;
+  const maxPos   = +($('simMaxPos') ? $('simMaxPos').value : 5);
+  const minScore = +($('simMinScore') ? $('simMinScore').value : 70);
+  const size     = +($('simSize') ? $('simSize').value : 10);
+
+  // 檢查已有幾個倉
+  if (simPositions.length >= maxPos) {
+    addLog(`⏳ 已達最大倉位 ${maxPos} 筆，等待平倉後再開`);
+    return;
+  }
+
+  // 餘額檢查
+  if (simBalance < size) {
+    addLog(`💸 餘額不足（${simBalance.toFixed(2)}U），無法開新倉`);
+    return;
+  }
+
+  // 從掃描結果找符合條件的信號
+  const candidates = allData.filter(d =>
+    d.score >= minScore &&
+    d.direction !== 'SIDE' &&
+    !simPositions.find(p => p.sym === d.sym)  // 未持倉
+  );
+
+  if (!candidates.length) {
+    addLog(`🔍 本次掃描無符合條件信號（評分≥${minScore}，有方向）`);
+    return;
+  }
+
+  // 最多補到 maxPos 個倉
+  const toOpen = Math.min(
+    candidates.length,
+    maxPos - simPositions.length,
+    Math.floor(simBalance / size)
+  );
+
+  for (let i = 0; i < toOpen; i++) {
+    const d = candidates[i];
+    simBalance -= size;
+    const lev = +($('simLev') ? $('simLev').value : 5);
+    const entry   = +d.price;
+    // 防爆倉：根據槓桿調整止損
+    const safeSL  = calcSafeSL(entry, d.direction, +d.sl, lev);
+    const liqPrice = d.direction === 'LONG'
+      ? entry * (1 - 1/lev)
+      : entry * (1 + 1/lev);
+    simPositions.push({
+      id:        Date.now() + i,
+      sym:       d.sym,
+      direction: d.direction,
+      entry,
+      sl:        safeSL,
+      tp1:       +d.tp1,
+      tp2:       +d.tp2,
+      tp3:       +d.tp3,
+      size, lev,
+      liqPrice:  Math.round(liqPrice * 10000) / 10000,
+      openTime:  new Date().toLocaleString('zh-TW',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}),
+      signal:    d.signal,
+      score:     d.score,
+      openReasons: [], // 在下方填入
+    });
+    // 把原因存回持倉（方便卡片顯示）
+    const slPct  = (Math.abs(safeSL - entry) / entry * 100).toFixed(1);
+    const liqPct = (Math.abs(liqPrice - entry) / entry * 100).toFixed(1);
+
+    // 整理開倉理由
+    const reasons = [];
+    // 評分
+    reasons.push(`評分${d.score}分`);
+    // RSI 背離（最優先理由）
+    if (d.divType === 'BULL_DIV')    reasons.push('RSI看多背離');
+    if (d.divType === 'BEAR_DIV')    reasons.push('RSI看空背離');
+    if (d.divType === 'HIDDEN_BULL') reasons.push('RSI隱藏多');
+    if (d.divType === 'HIDDEN_BEAR') reasons.push('RSI隱藏空');
+    // SMC 訊號
+    if (d.smcLiqBull || d.smcLiqBear) reasons.push('流動性獵取');
+    if (d.smcInBullOB) reasons.push('OB看多區');
+    if (d.smcInBearOB) reasons.push('OB看空區');
+    if (d.smcBOS === 'UP')   reasons.push('BOS突破');
+    if (d.smcBOS === 'DOWN') reasons.push('BOS破底');
+    if (d.smcStruct === 'BULLISH') reasons.push('結構看多');
+    if (d.smcStruct === 'BEARISH') reasons.push('結構看空');
+    if (d.smcFvgBull || d.smcFvgBear) reasons.push('FVG缺口');
+    // 傳統指標
+    if (d.signals && d.signals.length) {
+      d.signals.slice(0, 3).forEach(s => {
+        // 避免重複
+        if (!reasons.some(r => r.includes(s.replace(/[📊🎯]/g,'').trim()))) reasons.push(s);
+      });
+    }
+    // RSI / MACD 數值輔助
+    reasons.push(`RSI${d.rsi}`);
+    if (d.macdHist > 0) reasons.push('MACD正');
+    if (d.macdHist < 0) reasons.push('MACD負');
+
+    // 把原因存進剛推入的持倉
+    simPositions[simPositions.length - 1].openReasons = reasons;
+
+    const dirEmoji = d.direction === 'LONG' ? '▲多' : '▼空';
+    addLog(`🚀 自動開倉 ${d.sym.replace('USDT','')} ${dirEmoji} ${lev}x｜$${entry}｜止損-${slPct}%｜爆倉-${liqPct}%`);
+    addLog(`   📋 開倉原因：${reasons.join(' · ')}`);
+  }
+
+  saveSim();
+  if (curView === 'sim') renderSim();
+  renderCards();
+}
+
+// 計算槓桿安全止損（防爆倉）
+// 規則：止損最多虧損保證金的 80%（預留 20% 避免強制平倉）
+// 爆倉點 = entry ± entry/lev（整個保證金歸零）
+// 安全止損 = 保留 20% 保證金 → 最大虧損 = size * 0.8
+// 最大虧損距離 = (size * 0.8) / (size * lev / entry) = entry * 0.8 / lev
+function calcSafeSL(entry, direction, rawSl, lev) {
+  // 爆倉距離（100% 保證金）
+  const liqDist  = entry / lev;
+  // 安全止損距離（80% 保證金）
+  const safeDist = liqDist * 0.8;
+
+  if (direction === 'LONG') {
+    const safeSlPrice = entry - safeDist;
+    // rawSL 必須 >= safeSlPrice（不能比安全止損更遠）
+    return Math.max(rawSl, safeSlPrice);
+  } else {
+    const safeSlPrice = entry + safeDist;
+    // rawSL 必須 <= safeSlPrice（不能比安全止損更遠）
+    return Math.min(rawSl, safeSlPrice);
+  }
+}
+
+// 開倉
+function simOpen(d) {
+  if (simPositions.find(p => p.sym === d.sym)) return; // 同幣已有倉
+  const size = +$('simSize').value;
+  const lev  = +$('simLev').value;
+  if (simBalance < size) { alert('餘額不足！'); return; }
+
+  const entry = +d.price;
+  // 根據槓桿調整止損（防爆倉）
+  const safeSL = calcSafeSL(entry, d.direction, +d.sl, lev);
+  // 爆倉提示
+  const liqPrice = d.direction === 'LONG'
+    ? entry * (1 - 1/lev)
+    : entry * (1 + 1/lev);
+  const slDist   = Math.abs(safeSL - entry) / entry * 100;
+  const liqDist  = Math.abs(liqPrice - entry) / entry * 100;
+
+  simBalance -= size;
+  const pos = {
+    id:        Date.now(),
+    sym:       d.sym,
+    direction: d.direction,
+    entry,
+    sl:        safeSL,
+    tp1:       +d.tp1,
+    tp2:       +d.tp2,
+    tp3:       +d.tp3,
+    size,
+    lev,
+    liqPrice:  Math.round(liqPrice * 10000) / 10000,
+    openTime:  new Date().toLocaleString('zh-TW', {month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}),
+    signal:    d.signal,
+    score:     d.score,
+  };
+  simPositions.push(pos);
+  saveSim();
+  addLog(`📈 開倉 ${d.direction} ${d.sym.replace('USDT','')} ${lev}x · 止損${slDist.toFixed(1)}% · 爆倉${liqDist.toFixed(1)}% · 爆倉價$${liqPrice.toFixed(4)}`);
+  renderSim();
+  renderCards(); // 更新按鈕狀態
+  // 切到模擬頁面
+  setView('sim');
+}
+
+// 手動平倉
+function simClose(id, reason) {
+  const idx = simPositions.findIndex(p => p.id === id);
+  if (idx < 0) return;
+  const pos = simPositions[idx];
+  // 拿當前價格
+  const cur = allData.find(d => d.sym === pos.sym);
+  const closePrice = cur ? cur.price : pos.entry;
+  _doClose(pos, closePrice, reason || '手動平倉');
+}
+
+function _doClose(pos, closePrice, reason) {
+  const idx = simPositions.findIndex(p => p.id === pos.id);
+  if (idx < 0) return;
+
+  const priceDiff = pos.direction === 'LONG'
+    ? closePrice - pos.entry
+    : pos.entry - closePrice;
+  const pnl = priceDiff / pos.entry * pos.size * pos.lev;
+  const pnlPct = priceDiff / pos.entry * pos.lev * 100;
+
+  simBalance += pos.size + pnl;
+  addLog(`${pnl>=0?'💰':'💸'} ${reason} ${pos.sym.replace('USDT','')} 損益${pnl>=0?'+':''}$${pnl.toFixed(2)} (${pnlPct>=0?'+':''}${pnlPct.toFixed(2)}%)`);
+  simHistory.unshift({
+    sym:       pos.sym,
+    direction: pos.direction,
+    entry:     pos.entry,
+    close:     closePrice,
+    pnl:       Math.round(pnl * 100) / 100,
+    pnlPct:    Math.round(pnlPct * 100) / 100,
+    size:      pos.size,
+    lev:       pos.lev,
+    reason,
+    openTime:  pos.openTime,
+    closeTime: new Date().toLocaleString('zh-TW', {month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}),
+  });
+  simPositions.splice(simPositions.findIndex(p => p.id === pos.id), 1);
+  saveSim();
+  renderSim();
+  renderCards();
+}
+
+// 自動止損止盈檢查（每次掃描後觸發）
+function checkSimPositions() {
+  if (!simPositions.length) return;
+  for (const pos of [...simPositions]) {
+    const cur = allData.find(d => d.sym === pos.sym);
+    if (!cur) continue;
+    const p = cur.price;
+    if (pos.direction === 'LONG') {
+      if (p <= pos.sl)       { _doClose(pos, pos.sl,  '🔴 止損'); continue; }
+      if (p >= pos.tp3)      { _doClose(pos, pos.tp3, '🏆 目標TP3'); continue; }
+      if (p >= pos.tp2)      { _doClose(pos, pos.tp2, '🟢 目標TP2'); continue; }
+    } else {
+      if (p >= pos.sl)       { _doClose(pos, pos.sl,  '🔴 止損'); continue; }
+      if (p <= pos.tp3)      { _doClose(pos, pos.tp3, '🏆 目標TP3'); continue; }
+      if (p <= pos.tp2)      { _doClose(pos, pos.tp2, '🟢 目標TP2'); continue; }
+    }
+  }
+}
+
+// 渲染模擬頁面
+function renderSim() {
+  updateAutoUI();
+  // 計算未實現損益
+  let unrealized = 0;
+  for (const pos of simPositions) {
+    const cur = allData.find(d => d.sym === pos.sym);
+    if (!cur) continue;
+    const diff = pos.direction === 'LONG' ? cur.price - pos.entry : pos.entry - cur.price;
+    unrealized += diff / pos.entry * pos.size * pos.lev;
+  }
+  const equity  = simBalance + simPositions.reduce((s,p)=>s+p.size, 0) + unrealized;
+  const totalPnl = equity - SIM_INIT;
+  const roi      = totalPnl / SIM_INIT * 100;
+  const wins     = simHistory.filter(h => h.pnl > 0).length;
+  const winRate  = simHistory.length ? Math.round(wins / simHistory.length * 100) : null;
+
+  const pnlColor = totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
+  const roiColor = roi >= 0 ? 'var(--green)' : 'var(--red)';
+
+  $('simBalance').textContent = `$${simBalance.toFixed(2)}`;
+  $('simEquity').textContent  = `$${equity.toFixed(2)}`;
+  $('simEquity').style.color  = equity >= SIM_INIT ? 'var(--green)' : 'var(--red)';
+  $('simPnl').textContent     = `${totalPnl >= 0 ? '+' : ''}$${totalPnl.toFixed(2)}`;
+  $('simPnl').style.color     = pnlColor;
+  $('simRoi').textContent     = `${roi >= 0 ? '+' : ''}${roi.toFixed(2)}%`;
+  $('simRoi').style.color     = roiColor;
+  $('simWinRate').textContent = winRate !== null ? `${winRate}%` : '-%';
+  $('simWinRate').style.color = winRate >= 50 ? 'var(--green)' : winRate !== null ? 'var(--red)' : 'var(--muted)';
+  $('simTotal').textContent   = simHistory.length;
+  $('simOpenCount').textContent = simPositions.length ? `(${simPositions.length} 筆)` : '';
+  $('simHistCount').textContent = simHistory.length ? `(${simHistory.length} 筆)` : '';
+
+  // 持倉
+  if (!simPositions.length) {
+    $('simPositions').innerHTML = '<div class="sim-empty">目前無持倉 — 從信號卡片點「模擬開倉」</div>';
+  } else {
+    $('simPositions').innerHTML = simPositions.map(pos => {
+      const cur = allData.find(d => d.sym === pos.sym);
+      const curP = cur ? cur.price : pos.entry;
+      const diff = pos.direction === 'LONG' ? curP - pos.entry : pos.entry - curP;
+      const pnl  = diff / pos.entry * pos.size * pos.lev;
+      const pnlPct = diff / pos.entry * pos.lev * 100;
+      const pnlColor = pnl >= 0 ? 'var(--green)' : 'var(--red)';
+      const dirCls = pos.direction === 'LONG' ? 'long-pos' : 'short-pos';
+      const dirLbl = pos.direction === 'LONG'
+        ? `<span style="color:var(--green);font-size:.78rem;font-weight:700">▲ 做多</span>`
+        : `<span style="color:var(--red);font-size:.78rem;font-weight:700">▼ 做空</span>`;
+      // 爆倉距離警告
+      const liqP = pos.liqPrice;
+      const liqDistPct = liqP ? Math.abs(curP - liqP) / curP * 100 : 999;
+      const liqWarn = liqDistPct < 10
+        ? `<div style="background:rgba(255,50,50,.15);border:1px solid rgba(255,50,50,.4);border-radius:6px;padding:4px 8px;margin-bottom:6px;font-size:.72rem;font-weight:700;color:#ff4060;grid-column:1/-1">🚨 危險！距爆倉僅 ${liqDistPct.toFixed(1)}% — 建議手動平倉</div>`
+        : liqDistPct < 20
+        ? `<div style="background:rgba(255,150,0,.1);border:1px solid rgba(255,150,0,.3);border-radius:6px;padding:4px 8px;margin-bottom:6px;font-size:.72rem;color:#ffa500;grid-column:1/-1">⚠️ 注意！距爆倉 ${liqDistPct.toFixed(1)}%</div>`
+        : '';
+      return `<div class="sim-pos-card ${dirCls}" style="flex-wrap:wrap">
+        ${liqWarn}
+        <div>
+          <div class="sim-pos-sym">${pos.sym.replace('USDT','')}<span style="color:var(--muted);font-size:.78rem">/USDT</span></div>
+          <div style="margin-top:3px">${dirLbl}</div>
+          <div style="font-size:.72rem;color:var(--muted);margin-top:3px">${pos.openTime} · ${pos.lev}x · ${pos.size}U</div>
+        </div>
+        <div class="sim-pos-info">
+          進場：<b style="color:var(--fg)">$${pos.entry}</b><br>
+          現價：<b style="color:${pnlColor}">$${curP}</b><br>
+          止損：<b style="color:var(--red)">$${pos.sl}</b><br>
+          <span style="font-size:.7rem;color:#ff6b35;font-weight:600">⚡爆倉：$${pos.liqPrice || '—'}</span>
+        </div>
+        <div class="sim-pos-info">
+          TP1：<b style="color:var(--green)">$${pos.tp1}</b><br>
+          TP2：<b style="color:var(--green)">$${pos.tp2}</b><br>
+          TP3：<b style="color:var(--green)">$${pos.tp3}</b>
+        </div>
+        <div>
+          <div class="sim-pos-pnl" style="color:${pnlColor}">${pnl>=0?'+':''}$${pnl.toFixed(2)}</div>
+          <div style="font-family:var(--mono);font-size:.78rem;color:${pnlColor};text-align:right">${pnlPct>=0?'+':''}${pnlPct.toFixed(2)}%</div>
+          <button class="sim-close-btn" style="margin-top:8px" onclick="simClose(${pos.id},'手動平倉')">平倉</button>
+        </div>
+        ${pos.openReasons && pos.openReasons.length ? `
+        <div style="grid-column:1/-1;margin-top:6px;padding:7px 10px;background:rgba(0,200,255,.05);border:1px solid rgba(0,200,255,.15);border-radius:8px;font-size:.72rem;color:var(--muted);line-height:1.6">
+          <span style="color:var(--accent);font-weight:600">📋 開倉原因：</span>${pos.openReasons.join('<span style="margin:0 4px;color:var(--border)">·</span>')}
+        </div>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  // 歷史
+  if (!simHistory.length) {
+    $('simHistory').innerHTML = '<div class="sim-empty">尚無已平倉記錄</div>';
+  } else {
+    const rows = simHistory.slice(0, 50).map(h => {
+      const pc = h.pnl >= 0 ? 'var(--green)' : 'var(--red)';
+      const dirLbl = h.direction === 'LONG'
+        ? `<span style="color:var(--green)">▲</span>`
+        : `<span style="color:var(--red)">▼</span>`;
+      return `<div class="sim-hist-row">
+        <div><b>${h.sym.replace('USDT','')}</b> ${dirLbl} <span style="font-size:.72rem;color:var(--muted)">${h.lev}x</span></div>
+        <div style="font-family:var(--mono);font-size:.8rem">$${h.entry} → $${h.close}</div>
+        <div style="font-family:var(--mono);color:${pc};font-weight:700">${h.pnl>=0?'+':''}$${h.pnl}</div>
+        <div style="font-family:var(--mono);color:${pc}">${h.pnlPct>=0?'+':''}${h.pnlPct}%</div>
+        <div style="font-size:.75rem;color:var(--muted)">${h.reason}</div>
+        <div style="font-size:.72rem;color:var(--muted)">${h.closeTime}</div>
+      </div>`;
+    }).join('');
+    $('simHistory').innerHTML = `<div class="sim-hist-wrap">
+      <div class="sim-hist-row sim-hist-head">
+        <div>合約</div><div>進場→出場</div><div>損益(U)</div><div>報酬率</div><div>原因</div><div>時間</div>
+      </div>${rows}</div>`;
+  }
+}
+
+// setView 加入 sim
+const _origSetView = setView;
+// override
+function setView(v) {
+  curView = v;
+  $('cardView').style.display = v==='card' ? '' : 'none';
+  $('rankView').style.display = v==='rank' ? '' : 'none';
+  $('simView').style.display  = v==='sim'  ? '' : 'none';
+  [$('vCard'),$('vRank'),$('vSim')].forEach(b=>{ if(b) b.style.cssText=''; });
+  const active = v==='card'?$('vCard'):v==='rank'?$('vRank'):$('vSim');
+  if(active) active.style.cssText='background:rgba(0,200,255,.1);border-color:var(--accent);color:var(--accent)';
+  if(v==='sim') renderSim();
+  else if(v==='rank') renderRank();
+  else renderCards();
+}
+
+// 掃描完後自動檢查止損止盈
+const _origRunScan = runScan;
+</script>
+</body>
+</html>
